@@ -1,5 +1,7 @@
 # Agentlivecanvas
 
+![Agentlivecanvas 项目宣传图](docs/assets/banner.jpg)
+
 [English](README.md) · **简体中文**
 
 **让人类与 AI Agent 在同一张持续演化的项目画布上共同工作。**

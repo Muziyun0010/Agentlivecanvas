@@ -1,5 +1,7 @@
 # Agentlivecanvas
 
+![Agentlivecanvas — a living project canvas for humans and AI agents](docs/assets/banner.jpg)
+
 **English** · [简体中文](README.zh-CN.md)
 
 **A living project canvas for humans and AI agents to work together.**

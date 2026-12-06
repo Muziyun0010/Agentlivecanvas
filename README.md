@@ -24,7 +24,7 @@ Agentlivecanvas treats these inputs as updates to a shared **Project World**. Th
 
 **v0.1.0 — early development.** Most of the UI is still placeholder or provisional implementation. The current focus is validating the shared project model and human–agent collaboration mechanisms. Features, interfaces and visuals may change; back up important projects.
 
-The application UI is currently Chinese. English documentation is available, but English UI localization is not complete.
+The application supports English and Simplified Chinese UI localization. Open **Preferences → Interface language** to change the language or follow the system. Switching language reloads the interface without translating your project content. Some backend diagnostics and legacy generated content remain in Chinese.
 
 ## Quick start
 

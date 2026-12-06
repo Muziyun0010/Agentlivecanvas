@@ -1,9 +1,10 @@
+import { uiText, uiLocale } from './i18n.mjs'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { exportViewport } from '@canvas-harness/core'
 import { Glyph } from './Glyph.jsx'
 import { WorkspaceChanges, WorkspaceImpact, WorkspacePane } from './WorkspacePane.jsx'
 import { taskBasisChange } from './management.mjs'
-import { resolveObject, titleOf } from './project.mjs'
+import { resolveObject } from './project.mjs'
 import { projectUrl } from './session.mjs'
 import { localMcpConnection } from './local-mcp.mjs'
 import { ResearchContent } from './ResearchContent.jsx'
@@ -17,17 +18,18 @@ import { ProposalStructure } from './ProposalStructure.jsx'
 import { ProposalRenewal } from './ProposalRenewal.jsx'
 import { assertViewportSnapshot, captureViewportSnapshot } from './workspace-view.mjs'
 import { validViewportSize } from './canvas-projection.mjs'
-import { activityLabels, canvasActivity, presenceInteractionKey } from './collaboration-activity.mjs'
+import { canvasActivity, presenceInteractionKey } from './collaboration-activity.mjs'
 import { proposalsForSelection } from './proposal-targets.mjs'
 import './collaboration.css'
+import { titleOf, activityLabels } from './ui-labels.mjs'
 
 const participantId = crypto.randomUUID()
 let presenceSequence = 0
 const empty = { participants: [], proposals: [], proposalReceipts: [] }
-const actorNames = { user: '研究者', agent: 'AI', gpt: 'ChatGPT', codex: 'Codex' }
-const viewStatuses = { idle: '浏览', panning: '正在移动视角', zooming: '正在缩放视角', marqueeing: '正在框选' }
+const actorNames = { user: uiText('研究者'), agent: 'AI', gpt: 'ChatGPT', codex: 'Codex' }
+const viewStatuses = { idle: uiText('浏览'), panning: uiText('正在移动视角'), zooming: uiText('正在缩放视角'), marqueeing: uiText('正在框选') }
 const canvasHost = () => document.querySelector('.viewport [data-canvas-host]')
-export const executionPhases = { starting: '启动执行端', working: '处理任务', command: '运行命令', files: '处理文件', tool: '调用工具', reply: '生成回复' }
+export const executionPhases = { starting: uiText('启动执行端'), working: uiText('处理任务'), command: uiText('运行命令'), files: uiText('处理文件'), tool: uiText('调用工具'), reply: uiText('生成回复') }
 
 export function liveExecutionForTask(task, receipt) {
   return task?.status === 'running' && receipt?.taskId === task.id && receipt.basisRevision === task.basisRevision ? receipt : null
@@ -50,8 +52,8 @@ function activeExecutions(participants) {
 export async function workspaceRequest(url, data, options) {
   const res = await fetch(url, data === undefined ? options : { ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
   let result
-  try { result = await res.json() } catch { throw Error('本机工作台服务尚未提供此接口。') }
-  if (!res.ok) throw Object.assign(Error(result?.error ?? '本机工作台请求失败。'), { status: res.status, details: result })
+  try { result = await res.json() } catch { throw Error(uiText('本机工作台服务尚未提供此接口。')) }
+  if (!res.ok) throw Object.assign(Error(result?.error ?? uiText('本机工作台请求失败。')), { status: res.status, details: result })
   return result
 }
 
@@ -127,7 +129,7 @@ export function useCollaboration(session, view) {
     const currentRoom = room.current
     const explicit = screenshot !== undefined
     function unavailable() {
-      if (explicit) throw Error('协作视图已切换，请在当前画布重试。')
+      if (explicit) throw Error(uiText('协作视图已切换，请在当前画布重试。'))
     }
     if (!store || currentRoom?.projectId !== projectId || pageAway.current) return unavailable()
     const visit = currentRoom.visit
@@ -218,9 +220,9 @@ export function useCollaboration(session, view) {
   }, [store, publish, connected])
 
   async function shareViewport() {
-    if (!await session.save() || session.hasUnsaved()) throw Error('请先保存当前画布。')
+    if (!await session.save() || session.hasUnsaved()) throw Error(uiText('请先保存当前画布。'))
     const viewport = document.querySelector('.viewport')
-    if (!viewport) throw Error('画布当前不可见。')
+    if (!viewport) throw Error(uiText('画布当前不可见。'))
     const host = canvasHost() ?? viewport
     const backgroundColor = getComputedStyle(viewport).backgroundColor
     const screenshot = await captureViewportSnapshot(session, store, host.getBoundingClientRect(), async (area, scale) => {
@@ -228,7 +230,7 @@ export function useCollaboration(session, view) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader()
         reader.onload = () => resolve(String(reader.result).split(',')[1])
-        reader.onerror = () => reject(reader.error ?? Error('无法读取画布截图。'))
+        reader.onerror = () => reject(reader.error ?? Error(uiText('无法读取画布截图。')))
         reader.readAsDataURL(blob)
       })
     })
@@ -246,7 +248,7 @@ export function useCollaboration(session, view) {
 
 const proposalUrl = (projectId, id, suffix = '') => projectUrl(`/api/collaboration/proposals/${encodeURIComponent(id)}${suffix}`,projectId)
 
-const receiptLabels = { applied: '已采纳', dismissed: '已关闭' }
+const receiptLabels = { applied: uiText('已采纳'), dismissed: uiText('已关闭') }
 const isReceipt = review => Boolean(review && Object.hasOwn(receiptLabels, review.status))
 const receiptKey = row => JSON.stringify([row.id, row.reviewId ?? row.createdAt ?? row.basedOnRevision])
 
@@ -259,7 +261,7 @@ function proposalReviewPath(projectId, { id, reviewId }) {
 async function proposalStatus(projectId, id, reviewId, signal) {
   const suffix = reviewId ? '/status?' + new URLSearchParams({ reviewId }) : '/status'
   const status = await workspaceRequest(proposalUrl(projectId, id, suffix), undefined, { signal })
-  if (status.id !== id || (reviewId && status.reviewId !== reviewId)) throw Error('无法确认此提案的处理记录。')
+  if (status.id !== id || (reviewId && status.reviewId !== reviewId)) throw Error(uiText('无法确认此提案的处理记录。'))
   return status
 }
 
@@ -272,17 +274,17 @@ export async function readProposalReview(projectId, id, reviewId, signal) {
   }
   const status = await proposalStatus(projectId, id, reviewId, signal)
   if (isReceipt(status)) return status
-  throw Error('此审阅版本已变化，请从待审提案中重新打开。')
+  throw Error(uiText('此审阅版本已变化，请从待审提案中重新打开。'))
 }
 
 function ReceiptBasis({ row }) {
-  return <>{actorNames[row.actor] ?? row.actor} · 依据 r{row.basedOnRevision}
-    {Number.isSafeInteger(row.resolvedRevision) && ` · 处理于 r${row.resolvedRevision}`}</>
+  return <>{actorNames[row.actor] ?? row.actor}{uiText(" · 依据 r")}{row.basedOnRevision}
+    {Number.isSafeInteger(row.resolvedRevision) && uiText` · 处理于 r${row.resolvedRevision}`}</>
 }
 
 function ReceiptDate({ row }) {
   if (!row.resolvedAt || !Number.isFinite(Date.parse(row.resolvedAt))) return null
-  return <time dateTime={row.resolvedAt}>{new Date(row.resolvedAt).toLocaleString('zh-CN')}</time>
+  return <time dateTime={row.resolvedAt}>{new Date(row.resolvedAt).toLocaleString(uiLocale)}</time>
 }
 
 function receiptEvidenceAvailable(node, evidence) {
@@ -295,16 +297,16 @@ function receiptEvidenceAvailable(node, evidence) {
 
 export function ProposalReceipt({ row, projectId, heading, onClose, onOpenWorker, onLocateEvidence }) {
   const evidence = row.status === 'applied' && row.experimentEvidence
-  return <section className="proposal-receipt pane-section" aria-label="提案处理记录">
+  return <section className="proposal-receipt pane-section" aria-label={uiText("提案处理记录")}>
     <h3 ref={heading} tabIndex={-1} data-status={row.status}>{receiptLabels[row.status]}{row.subject && ` · ${row.subject}`}</h3>
     <p><ReceiptBasis row={row}/> <ReceiptDate row={row}/></p>
-    <p>提案 ID <code>{row.id}</code></p>
+    <p>{uiText("提案 ID ")}<code>{row.id}</code></p>
     <div className="pane-actions">
       {evidence && onLocateEvidence && <button className="pane-command" type="button"
-        onClick={() => onLocateEvidence(evidence.id)}>{evidence.trials ? '定位扫描汇总' : '定位实验证据'}</button>}
-      {row.taskId && onOpenWorker && <button className="pane-command" type="button" onClick={() => onOpenWorker(row.taskId)}>查看任务</button>}
-      <a className="pane-command" href={proposalReviewPath(projectId, row)} target="_blank" rel="noopener">提案记录链接</a>
-      <button className="pane-command" type="button" data-tone="muted" onClick={onClose}>收起记录</button>
+        onClick={() => onLocateEvidence(evidence.id)}>{evidence.trials ? uiText('定位扫描汇总') : uiText('定位实验证据')}</button>}
+      {row.taskId && onOpenWorker && <button className="pane-command" type="button" onClick={() => onOpenWorker(row.taskId)}>{uiText("查看任务")}</button>}
+      <a className="pane-command" href={proposalReviewPath(projectId, row)} target="_blank" rel="noopener">{uiText("提案记录链接")}</a>
+      <button className="pane-command" type="button" data-tone="muted" onClick={onClose}>{uiText("收起记录")}</button>
     </div>
   </section>
 }
@@ -344,8 +346,8 @@ function ProposalReceipts({ projectId, recent, total, selected, disabled, summar
   }
 
   return <details className="pane-fold collaboration-fold proposal-receipts">
-    <summary ref={summary}>已处理提案 {Number.isSafeInteger(total) && <small>{count}</small>}</summary>
-    {!receipts.length && <p className="inspect-hint">{Number.isSafeInteger(total) ? '暂无已处理提案' : '暂未读到提案记录。'}</p>}
+    <summary ref={summary}>{uiText("已处理提案 ")}{Number.isSafeInteger(total) && <small>{count}</small>}</summary>
+    {!receipts.length && <p className="inspect-hint">{Number.isSafeInteger(total) ? uiText('暂无已处理提案') : uiText('暂未读到提案记录。')}</p>}
     {receipts.length > 0 && <ul className="inspect-list">{receipts.map(row => {
       const key = receiptKey(row)
       return <li key={key}>
@@ -365,7 +367,7 @@ function ProposalReceipts({ projectId, recent, total, selected, disabled, summar
     {error && <p role="alert" className="pane-alert">{error}</p>}
     {offset !== null && count > receipts.length &&
       <button className="pane-command" type="button" disabled={disabled || busy} onClick={load}>
-        {busy ? '正在读取…' : '查看更早提案'}
+        {busy ? uiText('正在读取…') : uiText('查看更早提案')}
       </button>}
   </details>
 }
@@ -376,11 +378,11 @@ function readProposalStructure(projectId, proposalId, subject, signal) {
   return workspaceRequest(projectUrl(route, projectId), undefined, { signal })
 }
 
-const bindingFields = { ecosystem: '依赖生态', package: '依赖名称', repository: '使用仓库', version: '核验版本',
-  symbol: 'API 符号', signature: '调用签名', import: '导入方式', conditions: '使用条件', configuration: '必要配置',
-  caveats: '兼容性说明', verification: '核验状态', provenance: '核验依据', evidence: '核验证据' }
-const mappingFields = { repository: '仓库', revision: '文件版本', path: '文件路径', symbol: '代码符号', startLine: '起始行',
-  endLine: '结束行', kind: '文件类型', observed: '仓库观察依据' }
+const bindingFields = { ecosystem: uiText('依赖生态'), package: uiText('依赖名称'), repository: uiText('使用仓库'), version: uiText('核验版本'),
+  symbol: uiText('API 符号'), signature: uiText('调用签名'), import: uiText('导入方式'), conditions: uiText('使用条件'), configuration: uiText('必要配置'),
+  caveats: uiText('兼容性说明'), verification: uiText('核验状态'), provenance: uiText('核验依据'), evidence: uiText('核验证据') }
+const mappingFields = { repository: uiText('仓库'), revision: uiText('文件版本'), path: uiText('文件路径'), symbol: uiText('代码符号'), startLine: uiText('起始行'),
+  endLine: uiText('结束行'), kind: uiText('文件类型'), observed: uiText('仓库观察依据') }
 function writebackRows(before = [], after = [], key) {
   const previous = new Map(before.map(row => [key(row), row]))
   return after.map(row => ({ before: previous.get(key(row)), after: row }))
@@ -394,17 +396,17 @@ function WritebackSource({ value, nodes, pendingEvidence, locate }) {
   return <div className="worker-writeback-source">
     {url && <a className="pane-command" href={url} target="_blank" rel="noopener noreferrer">{url}</a>}
     {object ? <button className="pane-command" type="button" onClick={()=>locate(id)}>{titleOf(object)}</button>
-      : id && <span>{pending ? '拟新增证据 · ' + pending.title : id}</span>}
-    {value.sourceId && <span>引用 {value.sourceId}</span>}
-    {value.at && <time dateTime={value.at}>{new Date(value.at).toLocaleString('zh-CN')}</time>}
+      : id && <span>{pending ? uiText('拟新增证据 · ') + pending.title : id}</span>}
+    {value.sourceId && <span>{uiText("引用 ")}{value.sourceId}</span>}
+    {value.at && <time dateTime={value.at}>{new Date(value.at).toLocaleString(uiLocale)}</time>}
   </div>
 }
 
 function WritebackValue({ field, value, ...context }) {
   if (value === undefined) return '—'
   if (field === 'evidence' || field === 'observed') return <WritebackSource value={value} {...context}/>
-  if (field === 'verification') return value === 'verified' ? '已验证' : '未核验'
-  if (field === 'kind') return value === 'document' ? '文档' : '代码'
+  if (field === 'verification') return value === 'verified' ? uiText('已验证') : uiText('未核验')
+  if (field === 'kind') return value === 'document' ? uiText('文档') : uiText('代码')
   if (field === 'ecosystem') return value === 'nuget' ? 'NuGet' : 'npm'
   return String(value)
 }
@@ -413,12 +415,12 @@ function WritebackIrRows({ label, rows, fields, title, context }) {
   if (!rows.length) return null
   return <div className="worker-writeback-rows"><h4>{label}</h4>
     {rows.map(({ before, after }, index) => <details className="pane-fold" key={index}>
-      <summary>{title(after ?? before)} <small>{before ? after ? '修改' : '移除' : '新增'}</small></summary>
+      <summary>{title(after ?? before)} <small>{before ? after ? uiText('修改') : uiText('移除') : uiText('新增')}</small></summary>
       <dl>{Object.entries(fields).filter(([field]) => !sameIr(before?.[field], after?.[field]))
         .map(([field, name]) => <div key={field}>
           <dt>{name}</dt>
-          {before?.[field] !== undefined && <dd data-side="before"><span>原值</span><WritebackValue field={field} value={before[field]} {...context}/></dd>}
-          {after?.[field] !== undefined && <dd data-side="after"><span>拟改为</span><WritebackValue field={field} value={after[field]} {...context}/></dd>}
+          {before?.[field] !== undefined && <dd data-side="before"><span>{uiText("原值")}</span><WritebackValue field={field} value={before[field]} {...context}/></dd>}
+          {after?.[field] !== undefined && <dd data-side="after"><span>{uiText("拟改为")}</span><WritebackValue field={field} value={after[field]} {...context}/></dd>}
         </div>)}</dl>
     </details>)}
   </div>
@@ -428,34 +430,34 @@ export function WorkerWritebackPreview({ result, nodes, locate }) {
   const evidence = result.evidence ?? []
   const pendingEvidence = new Map(evidence.map(row => [row.id, row]))
   const context = { nodes, pendingEvidence, locate }
-  return <section className="worker-writeback-preview" aria-label="拟议写回">
-    <p className="inspect-hint">任务依据 r{result.basisRevision}</p>
-    {evidence.length > 0 && <section aria-label="拟新增证据">
-      <h4>拟新增证据</h4>
+  return <section className="worker-writeback-preview" aria-label={uiText("拟议写回")}>
+    <p className="inspect-hint">{uiText("任务依据 r")}{result.basisRevision}</p>
+    {evidence.length > 0 && <section aria-label={uiText("拟新增证据")}>
+      <h4>{uiText("拟新增证据")}</h4>
       {evidence.map(row => <details className="pane-fold" key={row.id}>
         <summary>{row.title}</summary>
         <ResearchContent text={row.text} format="markdown" preview/>
         {row.url && <WritebackSource value={{ url: row.url }} {...context}/>}
-        {row.contextIds?.length > 0 && <div className="pane-actions" aria-label="证据相关对象">
+        {row.contextIds?.length > 0 && <div className="pane-actions" aria-label={uiText("证据相关对象")}>
           {row.contextIds.map(id => <WritebackSource key={id} value={{ objectId: id }} {...context}/>)}
         </div>}
       </details>)}
     </section>}
-    {result.ir?.length > 0 && <section aria-label="拟修改的 IR">
-      <h4>拟修改的 IR</h4>
+    {result.ir?.length > 0 && <section aria-label={uiText("拟修改的 IR")}>
+      <h4>{uiText("拟修改的 IR")}</h4>
       {result.ir.map(row => <div key={row.objectId} className="worker-writeback-ir">
         {nodes.has(row.objectId) ? <button type="button" className="pane-command" onClick={() => locate(row.objectId)}>
           <Glyph name="locate" size={13}/>{row.title}</button> : <strong>{row.title}</strong>}
-        <WritebackIrRows label="SDK 绑定" rows={writebackRows(row.before?.bindings, row.after?.bindings, bindingKey)} fields={bindingFields}
+        <WritebackIrRows label={uiText("SDK 绑定")} rows={writebackRows(row.before?.bindings, row.after?.bindings, bindingKey)} fields={bindingFields}
           title={row=>`${row.package} · ${row.symbol}`} context={context}/>
-        <WritebackIrRows label="文件映射" rows={writebackRows(row.before?.code, row.after?.code, codeKey)} fields={mappingFields}
+        <WritebackIrRows label={uiText("文件映射")} rows={writebackRows(row.before?.code, row.after?.code, codeKey)} fields={mappingFields}
           title={row=>row.path + (row.symbol ? ` · ${row.symbol}` : '')} context={context}/>
       </div>)}
     </section>}
   </section>
 }
 
-const experimentActions = { added: '新增', updated: '修改', removed: '移除' }
+const experimentActions = { added: uiText('新增'), updated: uiText('修改'), removed: uiText('移除') }
 
 function ExperimentProposalFold({ label, children }) {
   const [open, setOpen] = useState(false)
@@ -472,16 +474,16 @@ function ExperimentProposalDefinition({ label, definition, trialLabel }) {
   const actions = definition.actions ?? []
   const outputs = definition.outputs ?? []
   return <div className="proposal-experiment-definition">
-    <p><strong>{label}</strong><small>定义 v{definition.version}</small></p>
+    <p><strong>{label}</strong><small>{uiText("定义 v")}{definition.version}</small></p>
     {definition.name && <p>{definition.name}</p>}
     {definition.instructions && <p className="proposal-experiment-instructions">{definition.instructions}</p>}
     {(parameters.length > 0 || actions.length > 0 || outputs.length > 0) && <dl>
-      {parameters.length > 0 && <div><dt>默认参数</dt><dd>{parameters.map(item => `${item.label} ${formatExperimentValue(item.default)}`).join(' · ')}</dd></div>}
-      {actions.length > 0 && <div><dt>动作</dt><dd>{actions.map(item => item.label).join(' · ')}</dd></div>}
-      {outputs.length > 0 && <div><dt>输出</dt><dd>{outputs.map(item => item.unit ? `${item.label}（${item.unit}）` : item.label).join(' · ')}</dd></div>}
+      {parameters.length > 0 && <div><dt>{uiText("默认参数")}</dt><dd>{parameters.map(item => `${item.label} ${formatExperimentValue(item.default)}`).join(' · ')}</dd></div>}
+      {actions.length > 0 && <div><dt>{uiText("动作")}</dt><dd>{actions.map(item => item.label).join(' · ')}</dd></div>}
+      {outputs.length > 0 && <div><dt>{uiText("输出")}</dt><dd>{outputs.map(item => item.unit ? `${item.label}（${item.unit}）` : item.label).join(' · ')}</dd></div>}
     </dl>}
     {definition.definition && <ExperimentProposalFold label={trialLabel}>
-      <p className="inspect-hint">试跑参数只在此处生效。</p>
+      <p className="inspect-hint">{uiText("试跑参数只在此处生效。")}</p>
       <Experiment definition={definition.definition}/>
     </ExperimentProposalFold>}
   </div>
@@ -489,8 +491,8 @@ function ExperimentProposalDefinition({ label, definition, trialLabel }) {
 
 export function ExperimentProposalPreview({ changes, total = changes?.length ?? 0, nodes, locate }) {
   if (!total) return null
-  return <section className="proposal-experiments" aria-label="实验改动">
-    <h4>实验改动 <small>{total}</small></h4>
+  return <section className="proposal-experiments" aria-label={uiText("实验改动")}>
+    <h4>{uiText("实验改动 ")}<small>{total}</small></h4>
     {(changes ?? []).map(change => {
       const scope = change.scopeId && resolveObject(nodes.get(change.scopeId), nodes)
       const source = change.sourceId && resolveObject(nodes.get(change.sourceId), nodes)
@@ -498,23 +500,22 @@ export function ExperimentProposalPreview({ changes, total = changes?.length ?? 
         <strong>{change.title}</strong><small>{experimentActions[change.action]}</small>
       </>}>
         <div className="proposal-experiment-place">
-          {change.scopeId === null && <small>根画布</small>}
+          {change.scopeId === null && <small>{uiText("根画布")}</small>}
           {scope && <small>{titleOf(scope)}</small>}
           {nodes.has(change.id) && locate && <button type="button" className="pane-command" onClick={() => locate(change.id)}>
-            <Glyph name="locate" size={13}/>查看画布对象
-          </button>}
+            <Glyph name="locate" size={13}/>{uiText("查看画布对象")}</button>}
         </div>
-        {change.before && <ExperimentProposalDefinition label="原定义" definition={change.before} trialLabel="试运行原定义"/>}
-        {change.after && <ExperimentProposalDefinition label="拟议定义" definition={change.after} trialLabel="试运行拟议定义"/>}
-        {change.run && <ExperimentProposalFold label="查看已记录的实验结果">
+        {change.before && <ExperimentProposalDefinition label={uiText("原定义")} definition={change.before} trialLabel={uiText("试运行原定义")}/>}
+        {change.after && <ExperimentProposalDefinition label={uiText("拟议定义")} definition={change.after} trialLabel={uiText("试运行拟议定义")}/>}
+        {change.run && <ExperimentProposalFold label={uiText("查看已记录的实验结果")}>
           {source && locate && <button type="button" className="pane-command" onClick={() => locate(change.sourceId)}>
-            <Glyph name="locate" size={13}/>定位来源实验 · {titleOf(source)}
+            <Glyph name="locate" size={13}/>{uiText("定位来源实验 · ")}{titleOf(source)}
           </button>}
           <ExperimentRun run={change.run}/>
         </ExperimentProposalFold>}
       </ExperimentProposalFold>
     })}
-    {total > (changes?.length ?? 0) && <p className="inspect-hint">此处可查阅 {changes?.length ?? 0} 个实验的定义和运行记录，完整对象变动见下方。</p>}
+    {total > (changes?.length ?? 0) && <p className="inspect-hint">{uiText("此处可查阅 ")}{changes?.length ?? 0}{uiText(" 个实验的定义和运行记录，完整对象变动见下方。")}</p>}
   </section>
 }
 
@@ -525,24 +526,23 @@ function AiConnection({ projectId, onNotice }) {
   async function copyAddress() {
     try {
       await navigator.clipboard.writeText(connection.url)
-      onNotice?.('已复制当前项目的 MCP 地址。')
+      onNotice?.(uiText('已复制当前项目的 MCP 地址。'))
     } catch {
       addressField.current?.focus()
       addressField.current?.select()
-      onNotice?.('已选中文本，可手动复制。')
+      onNotice?.(uiText('已选中文本，可手动复制。'))
     }
   }
 
   return <details className="pane-fold collaboration-fold ai-connection">
-    <summary>MCP 连接</summary>
+    <summary>{uiText("MCP 连接")}</summary>
     <div className="ai-connection-content">
       {connection ? <>
-        <label className="ai-connection-field">当前项目的本机 MCP 地址
-          <input ref={addressField} className="pane-field" readOnly value={connection.url}
+        <label className="ai-connection-field">{uiText("当前项目的本机 MCP 地址")}<input ref={addressField} className="pane-field" readOnly value={connection.url}
             onFocus={event => event.target.select()}/>
         </label>
-        <button className="pane-command" type="button" onClick={() => void copyAddress()}>复制地址</button>
-      </> : <p className="inspect-hint">请在本机工作台查看此项目的 MCP 地址。</p>}
+        <button className="pane-command" type="button" onClick={() => void copyAddress()}>{uiText("复制地址")}</button>
+      </> : <p className="inspect-hint">{uiText("请在本机工作台查看此项目的 MCP 地址。")}</p>}
     </div>
   </details>
 }
@@ -561,17 +561,17 @@ function LiveParticipants({ participants, connected, tasks, nodes, relations, ti
   const shared = rows.filter(row => row.peer.online === false).length
   const followed = rows.find(row => row.peer.id === follow)?.peer
   return <details className="pane-fold collaboration-fold">
-    <summary>实时参与者 <small>{connected ? rows.length - shared : '连接中'}{connected && shared ? ` · ${shared} 个已分享视角` : ''}{running ? ` · ${running} 项执行` : ''}</small>
-      {followed && <small className="collaboration-following" title={followed.name || actorNames[followed.actor]}> · 跟随 {followed.name || actorNames[followed.actor]}</small>}
+    <summary>{uiText("实时参与者 ")}<small>{connected ? rows.length - shared : uiText('连接中')}{connected && shared ? uiText` · ${shared} 个已分享视角` : ''}{running ? uiText` · ${running} 项执行` : ''}</small>
+      {followed && <small className="collaboration-following" title={followed.name || actorNames[followed.actor]}>{uiText(" · 跟随 ")}{followed.name || actorNames[followed.actor]}</small>}
     </summary>
-    {!rows.length && <p className="inspect-hint">{connected ? '暂无其他参与者。' : '正在读取参与者…'}</p>}
+    {!rows.length && <p className="inspect-hint">{connected ? uiText('暂无其他参与者。') : uiText('正在读取参与者…')}</p>}
     <ul className="inspect-list collaboration-peers">{rows.slice(0, limit).map(({ peer, task, receipt }) => {
       const name = peer.name || actorNames[peer.actor] || peer.actor
       const activity = connected && peer.online !== false && peer.activity
       const label = activity && activityLabels[activity.kind]
-      const status = peer.online === false ? '暂时不在线 · 上次分享的视角' : receipt ? executionPhases[receipt.phase] :
+      const status = peer.online === false ? uiText('暂时不在线 · 上次分享的视角') : receipt ? executionPhases[receipt.phase] :
         label || (!peer.execution && (viewStatuses[peer.status] || peer.status))
-      const scopeAndStatus = `${peer.scope ? title(peer.scope) : '根空间'} · ${status || '在线'}`
+      const scopeAndStatus = `${peer.scope ? title(peer.scope) : uiText('根空间')} · ${status || uiText('在线')}`
       const canFollow = peer.camera && (peer.scope === null || nodes.has(peer.scope))
       const active = activity ? new Set(activity.ids) : new Set()
       const objects = [...new Set([...active, ...peer.selection])].filter(id => nodes.has(id)).slice(0, 4)
@@ -585,23 +585,21 @@ function LiveParticipants({ participants, connected, tasks, nodes, relations, ti
             {links.map(link => <small className="collaboration-activity" key={link.id}>
               {link.label || `${title(link.from)} ↔ ${title(link.to)}`}
             </small>)}
-            {receipt && <small title={task.title}>{task.title}{taskBasisChange(task) && ' · 依据已变化'}</small>}
+            {receipt && <small title={task.title}>{task.title}{taskBasisChange(task) && uiText(' · 依据已变化')}</small>}
           </div>
           {canFollow && <button className="pane-command" type="button" aria-pressed={follow === peer.id}
-            onClick={() => setFollow(follow === peer.id ? null : peer.id)}>{follow === peer.id ? '停止跟随' : '跟随视角'}</button>}
+            onClick={() => setFollow(follow === peer.id ? null : peer.id)}>{follow === peer.id ? uiText('停止跟随') : uiText('跟随视角')}</button>}
         </div>
         {(objects.length > 0 || receipt && onOpenWorker) && <div className="pane-actions">
           {objects.map(id => <button className={active.has(id) ? 'pane-command collaboration-activity' : 'pane-command'}
             type="button" key={id} onClick={() => locate(id)} title={active.has(id) ? `${label} · ${title(id)}` : title(id)}>
             <Glyph name="locate" size={13}/><span>{title(id)}</span>
           </button>)}
-          {receipt && onOpenWorker && <button className="pane-command" type="button" onClick={() => onOpenWorker(task.id)}>查看任务</button>}
+          {receipt && onOpenWorker && <button className="pane-command" type="button" onClick={() => onOpenWorker(task.id)}>{uiText("查看任务")}</button>}
         </div>}
       </li>
     })}</ul>
-    {rows.length > limit && <button className="pane-command" type="button" onClick={() => setLimit(limit + groupSize)}>
-      再显示 {Math.min(groupSize, rows.length - limit)} 位参与者
-    </button>}
+    {rows.length > limit && <button className="pane-command" type="button" onClick={() => setLimit(limit + groupSize)}>{uiText("再显示 ")}{Math.min(groupSize, rows.length - limit)}{uiText(" 位参与者")}</button>}
   </details>
 }
 
@@ -703,18 +701,18 @@ export function CollaborationPanel({ collaboration, view, session, follow, setFo
   async function resolve(proposal, action) {
     const intent = reviewIntent.current
     const current = () => mounted.current && reviewIntent.current === intent && session.read().world?.id === view.world.id
-    if (action === 'apply' && (!await session.save() || session.hasUnsaved())) throw Error('请先保存当前画布。')
+    if (action === 'apply' && (!await session.save() || session.hasUnsaved())) throw Error(uiText('请先保存当前画布。'))
     await workspaceRequest(proposalUrl(projectId, proposal.id), {
       action, basisRevision: proposal.basedOnRevision, reviewId: proposal.reviewId,
     })
     try {
       const processed = await proposalStatus(projectId, proposal.id, proposal.reviewId)
-      if (!isReceipt(processed)) throw Error('暂未读到提案处理记录。')
+      if (!isReceipt(processed)) throw Error(uiText('暂未读到提案处理记录。'))
       if (current()) setReview(processed)
     } catch {
       if (current()) {
         setReview(previous => previous === proposal ? null : previous)
-        onNotice(action === 'apply' ? '提案已采纳。' : '提案已关闭。')
+        onNotice(action === 'apply' ? uiText('提案已采纳。') : uiText('提案已关闭。'))
       }
     }
     await Promise.allSettled([session.sync(), collaboration.refresh()])
@@ -742,28 +740,28 @@ export function CollaborationPanel({ collaboration, view, session, follow, setFo
   function locatePreviewObject(id) {
     const current = session.read().world
     const node = current?.id === view.world.id && current.nodes.find(row => row.id === id)
-    if (!node) { onNotice('当前项目中已没有该对象。'); return }
+    if (!node) { onNotice(uiText('当前项目中已没有该对象。')); return }
     const position = current.positions.find(row => row.id === id)
     if (current.groups?.some(group => group.collapsed && position?.groups?.includes(group.id))) {
-      onNotice('该对象当前位于折叠编组。')
+      onNotice(uiText('该对象当前位于折叠编组。'))
       return
     }
     return locate(id)
   }
 
-  return <WorkspacePane title="协作" onClose={onClose} className="collaboration-pane">
+  return <WorkspacePane title={uiText("协作")} onClose={onClose} className="collaboration-pane">
     <p className="pane-connection" role="status" data-connected={connected}>
-      <span className="status-dot" aria-hidden="true"/>{connected ? '本机协作服务已连接' : '正在连接本机协作服务'}
+      <span className="status-dot" aria-hidden="true"/>{connected ? uiText('本机协作服务已连接') : uiText('正在连接本机协作服务')}
     </p>
     {receipt && <ProposalReceipt row={receipt} projectId={projectId} heading={receiptHeading}
       onClose={() => { setReview(null); receiptsSummary.current?.focus() }} onOpenWorker={onOpenWorker}
       onLocateEvidence={locate && receiptEvidenceAvailable(nodes.get(receipt.experimentEvidence?.id), receipt.experimentEvidence)
         ? locatePreviewObject : undefined}/>}
     <section className="pane-section">
-      <h3 ref={focusedList} tabIndex={focused ? -1 : undefined}>{focused ? '选区相关提案' : '修改提案'}
-        {' '}<small>{proposalList.length ? `${proposalList.length} 项待审` : ''}</small></h3>
-      {focused && <button className="pane-command" type="button" onClick={onShowAllProposals}>查看全部提案</button>}
-      {!visibleProposals.length&&<p className="inspect-hint">{connected ? '暂无待审提案' : '正在读取修改提案…'}</p>}
+      <h3 ref={focusedList} tabIndex={focused ? -1 : undefined}>{focused ? uiText('选区相关提案') : uiText('修改提案')}
+        {' '}<small>{proposalList.length ? uiText`${proposalList.length} 项待审` : ''}</small></h3>
+      {focused && <button className="pane-command" type="button" onClick={onShowAllProposals}>{uiText("查看全部提案")}</button>}
+      {!visibleProposals.length&&<p className="inspect-hint">{connected ? uiText('暂无待审提案') : uiText('正在读取修改提案…')}</p>}
       {visibleProposals.map(proposal => {
         const expanded = activeProposalId === proposal.id
         const sameBasis = expanded && detail.basedOnRevision === proposal.basedOnRevision
@@ -780,19 +778,16 @@ export function CollaborationPanel({ collaboration, view, session, follow, setFo
           })}>
           <Glyph name={expanded ? 'chevron-down' : 'chevron-right'} size={14}/>
           <span className="inspect-item-text"><strong>{actorNames[proposal.actor] ?? proposal.actor} · {proposal.workerResult?.taskTitle ?? (proposal.managementReview
-            ? proposal.managementReview.title ?? '建议等待' : `${proposal.changes.length} 项变动`)}</strong>
-            <small>{proposal.workerResult && '拟议写回 · '}r{proposal.basedOnRevision}{proposal.stale?' · 版本已更新':''}</small></span>
+            ? proposal.managementReview.title ?? uiText('建议等待') : uiText`${proposal.changes.length} 项变动`)}</strong>
+            <small>{proposal.workerResult && uiText('拟议写回 · ')}r{proposal.basedOnRevision}{proposal.stale?uiText(' · 版本已更新'):''}</small></span>
         </button>
         {expanded && <Fragment key={detail.reviewId ?? detail.basedOnRevision}>
-          {!liveDetail && !busy && connected && <p className="inspect-hint" role="status">该提案已不在待审列表中。</p>}
+          {!liveDetail && !busy && connected && <p className="inspect-hint" role="status">{uiText("该提案已不在待审列表中。")}</p>}
           {reviewingOldBasis && <div className="proposal-renewal-body">
-            <p className="inspect-hint" role="status">待审提案已更新至 r{proposal.basedOnRevision}，目前显示 r{detail.basedOnRevision} 的审阅内容。</p>
-            <button className="pane-command" type="button" disabled={busy} onClick={() => run(() => reloadProposal(detail.id))}>
-              重新读取提案</button>
+            <p className="inspect-hint" role="status">{uiText("待审提案已更新至 r")}{proposal.basedOnRevision}{uiText("，目前显示 r")}{detail.basedOnRevision}{uiText(" 的审阅内容。")}</p>
+            <button className="pane-command" type="button" disabled={busy} onClick={() => run(() => reloadProposal(detail.id))}>{uiText("重新读取提案")}</button>
           </div>}
-          {Number.isInteger(detail.renewedFromRevision) && <p className="inspect-hint proposal-renewed" role="status" ref={renewalReceipt} tabIndex={-1}>
-            提案依据已从 r{detail.renewedFromRevision} 更新至 r{detail.basedOnRevision}，等待您重新审阅。
-          </p>}
+          {Number.isInteger(detail.renewedFromRevision) && <p className="inspect-hint proposal-renewed" role="status" ref={renewalReceipt} tabIndex={-1}>{uiText("提案依据已从 r")}{detail.renewedFromRevision}{uiText(" 更新至 r")}{detail.basedOnRevision}{uiText("，等待您重新审阅。")}</p>}
           {reviewingCurrentProposal && detail.renewable && stale && <ProposalRenewal basisRevision={detail.basedOnRevision} reviewId={detail.reviewId}
             worldRevision={view.world.revision} busy={busy}
             onCheck={signal => workspaceRequest(proposalUrl(projectId, detail.id, '/renewal'), undefined, { signal })}
@@ -802,25 +797,22 @@ export function CollaborationPanel({ collaboration, view, session, follow, setFo
             onLocate={locate && locatePreviewObject}/>
           {detail.workerResult && <WorkerWritebackPreview result={detail.workerResult} {...{ nodes, locate }}/>}
           <ExperimentProposalPreview key={detail.id} changes={detail.experimentChanges} total={detail.experimentChangeCount} {...{ nodes, locate }}/>
-          {detail.workerResult && proposal.stale && <p className="inspect-hint">可关闭本次审阅，再从任务重新打开。</p>}
+          {detail.workerResult && proposal.stale && <p className="inspect-hint">{uiText("可关闭本次审阅，再从任务重新打开。")}</p>}
           {detail.managementReview ? <>
             <p>{detail.managementReview.reason}</p>
-            {detail.managementReview.suggestionId && <p className="inspect-hint">采纳后会在依据附近添加一条画布建议。</p>}
-            {detail.managementReview.taskReview && <p className="inspect-hint">
-              任务依据 r{detail.managementReview.taskReview.taskBasisRevision} · 变更 r{detail.managementReview.taskReview.observedRevision}
-              {detail.managementReview.taskReview.purposeChanged && ' · 项目主旨有变更'}
+            {detail.managementReview.suggestionId && <p className="inspect-hint">{uiText("采纳后会在依据附近添加一条画布建议。")}</p>}
+            {detail.managementReview.taskReview && <p className="inspect-hint">{uiText("任务依据 r")}{detail.managementReview.taskReview.taskBasisRevision}{uiText(" · 变更 r")}{detail.managementReview.taskReview.observedRevision}
+              {detail.managementReview.taskReview.purposeChanged && uiText(' · 项目主旨有变更')}
             </p>}
-            {detail.managementReview.taskPause && <p className="inspect-hint">
-              采纳后将暂停 {detail.managementReview.taskPause.workerName} 正在运行的任务 · 任务依据 r{detail.managementReview.taskPause.taskBasisRevision}
+            {detail.managementReview.taskPause && <p className="inspect-hint">{uiText("采纳后将暂停 ")}{detail.managementReview.taskPause.workerName}{uiText(" 正在运行的任务 · 任务依据 r")}{detail.managementReview.taskPause.taskBasisRevision}
             </p>}
             {detail.managementReview.taskAssignment && <p className="inspect-hint">
               {detail.managementReview.taskAssignment.workerName} · {detail.managementReview.taskAssignment.model}
               {' · ' + detail.managementReview.taskAssignment.environment}
             </p>}
-            {detail.managementReview.taskAssignment?.repository && <p className="inspect-hint">
-              工作目录 <code>{detail.managementReview.taskAssignment.repository.directory}</code>
+            {detail.managementReview.taskAssignment?.repository && <p className="inspect-hint">{uiText("工作目录 ")}<code>{detail.managementReview.taskAssignment.repository.directory}</code>
             </p>}
-            {detail.managementReview.contextIds.length > 0 && <div className="pane-actions" aria-label="管理判断依据">
+            {detail.managementReview.contextIds.length > 0 && <div className="pane-actions" aria-label={uiText("管理判断依据")}>
               {detail.managementReview.contextIds.map(id => nodes.has(id) && <button key={id} className="pane-command"
                 type="button" onClick={() => locate(id)}><Glyph name="locate" size={13}/>{title(id)}</button>)}
             </div>}
@@ -829,33 +821,31 @@ export function CollaborationPanel({ collaboration, view, session, follow, setFo
           <div className="pane-actions">
             {(detail.workerResult || detail.managementReview?.taskAssignment || detail.managementReview?.taskReview || detail.managementReview?.taskPause) && onOpenWorker &&
               <button className="pane-command" type="button" onClick={()=>onOpenWorker(
-                (detail.workerResult ?? detail.managementReview.taskAssignment ?? detail.managementReview.taskReview ?? detail.managementReview.taskPause).taskId)}>查看任务</button>}
+                (detail.workerResult ?? detail.managementReview.taskAssignment ?? detail.managementReview.taskReview ?? detail.managementReview.taskPause).taskId)}>{uiText("查看任务")}</button>}
             <button className="pane-command" type="button" disabled={busy || stale || !reviewingCurrentProposal || detail.basedOnRevision !== view.world.revision}
-              onClick={()=>run(()=>resolve(detail,'apply'))}>{detail.workerResult ? '采纳写回' : detail.managementReview ? '采纳判断' : '应用修改'}</button>
+              onClick={()=>run(()=>resolve(detail,'apply'))}>{detail.workerResult ? uiText('采纳写回') : detail.managementReview ? uiText('采纳判断') : uiText('应用修改')}</button>
             <button className="pane-command" data-tone="muted" type="button" disabled={busy || !reviewingCurrentProposal} onClick={()=>run(()=>resolve(detail,'dismiss'))}>
-              {detail.workerResult ? '关闭本次审阅' : '关闭提案'}</button>
+              {detail.workerResult ? uiText('关闭本次审阅') : uiText('关闭提案')}</button>
           </div>
         </Fragment>}
       </div>})}
       {waiting.length > proposalLimit && <button className="pane-command" type="button"
-        onClick={() => setProposalLimit(proposalLimit + groupSize)}>
-        再显示 {Math.min(groupSize, waiting.length - proposalLimit)} 项提案
-      </button>}
+        onClick={() => setProposalLimit(proposalLimit + groupSize)}>{uiText("再显示 ")}{Math.min(groupSize, waiting.length - proposalLimit)}{uiText(" 项提案")}</button>}
     </section>
     <ProposalReceipts projectId={projectId} recent={proposalReceipts} total={proposalReceiptCount}
       selected={activeReceiptKey} disabled={busy} summary={receiptsSummary} onOpen={row => { reviewIntent.current++; setReview(row) }}/>
     <LiveParticipants {...{ participants, connected, tasks, nodes, relations, title, follow, setFollow, locate, onOpenWorker }}/>
     <details className="pane-fold collaboration-fold">
-      <summary>共享视口 {self?.screenshot && <small>· 已共享截图</small>}</summary>
+      <summary>{uiText("共享视口 ")}{self?.screenshot && <small>{uiText("· 已共享截图")}</small>}</summary>
       <div className="pane-actions">
         <button className="pane-command" type="button" disabled={!connected || busy}
-          onClick={() => run(async () => { await collaboration.shareViewport(); onNotice('已共享当前画布截图。') })}>共享当前画布截图</button>
+          onClick={() => run(async () => { await collaboration.shareViewport(); onNotice(uiText('已共享当前画布截图。')) })}>{uiText("共享当前画布截图")}</button>
         {self?.screenshot && <button className="pane-command" type="button" disabled={busy}
-          onClick={() => run(collaboration.revokeViewport)}>撤回截图</button>}
+          onClick={() => run(collaboration.revokeViewport)}>{uiText("撤回截图")}</button>}
       </div>
       {self?.screenshot && <p className="inspect-hint">
-        {self.screenshot.scope ? title(self.screenshot.scope) : '根空间'} · r{self.screenshot.revision}
-        {self.screenshot.revision !== view.world.revision && ' · 画布已更新'}
+        {self.screenshot.scope ? title(self.screenshot.scope) : uiText('根空间')} · r{self.screenshot.revision}
+        {self.screenshot.revision !== view.world.revision && uiText(' · 画布已更新')}
       </p>}
     </details>
     <AiConnection key={projectId} projectId={projectId} onNotice={onNotice}/>

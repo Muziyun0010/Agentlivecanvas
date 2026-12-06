@@ -1,10 +1,12 @@
+import { uiText } from './i18n.mjs'
 import { useState } from 'react'
 import { SymbolAction } from './Glyph.jsx'
-import { titleOf, resolveObject } from './project.mjs'
-import { semanticRelationLabels } from './project-semantics.mjs'
-import './workspace-pane.css'
+import { resolveObject } from './project.mjs'
 
-export function WorkspacePane({ title, context, actions, meta, onClose, closeLabel = '关闭' + title, className = '', children, ...props }) {
+import './workspace-pane.css'
+import { titleOf, semanticRelationLabels } from './ui-labels.mjs'
+
+export function WorkspacePane({ title, context, actions, meta, onClose, closeLabel = uiText('关闭') + title, className = '', children, ...props }) {
   return <div className={'inspector-body workspace-pane ' + className} {...props}>
     <header className="pane-heading">
       <div className="pane-title">
@@ -23,19 +25,19 @@ export function WorkspacePane({ title, context, actions, meta, onClose, closeLab
   </div>
 }
 
-const operations = { add: '新增', update: '修改', remove: '删除' }
+const operations = { add: uiText('新增'), update: uiText('修改'), remove: uiText('删除') }
 const collections = {
-  nodes: '对象', positions: '位置', relations: '关系', groups: '编组', project: '项目',
-  messages: '消息', threads: '讨论', outline: '项目主旨', management: '项目管理', questionReviews: '问题复核',
+  nodes: uiText('对象'), positions: uiText('位置'), relations: uiText('关系'), groups: uiText('编组'), project: uiText('项目'),
+  messages: uiText('消息'), threads: uiText('讨论'), outline: uiText('项目主旨'), management: uiText('项目管理'), questionReviews: uiText('问题复核'),
 }
 const selectable = new Set(['nodes', 'positions', 'relations', 'groups'])
 const fieldLabels = {
-  title: '标题', text: '正文', kind: '类型', format: '格式', color: '颜色', tags: '标签', ports: '端口',
-  parentId: '所属空间', sourceId: '复用来源', stable: '已确认', drawing: '绘图', media: '媒体',
-  sources: '来源与引用', experiment: '实验定义', experimentRun: '实验记录', semantic: '项目语义',
-  x: '横坐标', y: '纵坐标', w: '宽度', h: '高度', angle: '角度', groups: '所属编组',
-  from: '起点', to: '终点', fromPort: '起点端口', toPort: '终点端口', label: '关系名称',
-  meaning: '关系语义', direction: '方向', line: '线形', path: '路径', name: '名称', collapsed: '折叠状态',
+  title: uiText('标题'), text: uiText('正文'), kind: uiText('类型'), format: uiText('格式'), color: uiText('颜色'), tags: uiText('标签'), ports: uiText('端口'),
+  parentId: uiText('所属空间'), sourceId: uiText('复用来源'), stable: uiText('已确认'), drawing: uiText('绘图'), media: uiText('媒体'),
+  sources: uiText('来源与引用'), experiment: uiText('实验定义'), experimentRun: uiText('实验记录'), semantic: uiText('项目语义'),
+  x: uiText('横坐标'), y: uiText('纵坐标'), w: uiText('宽度'), h: uiText('高度'), angle: uiText('角度'), groups: uiText('所属编组'),
+  from: uiText('起点'), to: uiText('终点'), fromPort: uiText('起点端口'), toPort: uiText('终点端口'), label: uiText('关系名称'),
+  meaning: uiText('关系语义'), direction: uiText('方向'), line: uiText('线形'), path: uiText('路径'), name: uiText('名称'), collapsed: uiText('折叠状态'),
 }
 
 function shownValue(field) {
@@ -44,7 +46,7 @@ function shownValue(field) {
 }
 
 export function WorkspaceChanges({ changes, chosen, onToggle, selectionKey, disabled, selectOutline = false }) {
-  if (!changes.length) return <p className="inspect-hint">没有可显示的差异。</p>
+  if (!changes.length) return <p className="inspect-hint">{uiText("没有可显示的差异。")}</p>
   return <ul className="pane-changes">{changes.map(change => {
     const changeKey = `${change.collection}:${change.id}`
     const objectKey = change.collection === 'positions' ? `nodes:${change.id}` : changeKey
@@ -58,14 +60,14 @@ export function WorkspaceChanges({ changes, chosen, onToggle, selectionKey, disa
     const label = `${operations[change.operation]}${collections[change.collection] ?? change.collection}`
     const title = change.title || change.id
     return <li key={changeKey}>
-      {canSelect && <input type="checkbox" aria-label={`选择${label} ${title}`}
+      {canSelect && <input type="checkbox" aria-label={uiText`选择${label} ${title}`}
         checked={checked} disabled={disabled} ref={input => { if (input) input.indeterminate = Boolean(partial) }}
         onChange={() => onToggle(selectionKey ? keys : objectKey)}/>}
       <details className="pane-fold">
         <summary><span className="pane-change-type" data-operation={change.operation}>{label}</span> {title}</summary>
         <dl>{diff.map(field => <div key={field.field}>
           <dt>{byField ? <label className="pane-change-field">
-            <input type="checkbox" aria-label={`选择 ${title} ${fieldLabels[field.field] ?? field.field}`}
+            <input type="checkbox" aria-label={uiText`选择 ${title} ${fieldLabels[field.field] ?? field.field}`}
               checked={chosen.has(selectionKey(change, field.field))} disabled={disabled}
               onChange={() => onToggle(selectionKey(change, field.field))}/>
             {fieldLabels[field.field] ?? field.field}
@@ -84,16 +86,16 @@ export function WorkspaceImpact({ impact, affectedViews = [], nodes, onLocate })
   if (!affected.length && !affectedViews.length) return null
   const title = id => titleOf(resolveObject(nodes.get(id), nodes))
   const rows = [
-    ...affectedViews.map(({ id, space }) => ({ id, key: `view:${id}`, context: '复用位置 · ' + (space ? title(space) : '根空间') })),
-    ...affected.map(({ id, meaning, viaId }) => ({ id, key: `impact:${id}`, context: `${semanticRelationLabels[meaning]} · 经 ${title(viaId)}` })),
+    ...affectedViews.map(({ id, space }) => ({ id, key: `view:${id}`, context: uiText('复用位置 · ') + (space ? title(space) : uiText('根空间')) })),
+    ...affected.map(({ id, meaning, viaId }) => ({ id, key: `impact:${id}`, context: uiText`${semanticRelationLabels[meaning]} · 经 ${title(viaId)}` })),
   ]
   return <details className="pane-fold">
-    <summary>影响范围 · {rows.length} 项</summary>
+    <summary>{uiText("影响范围 · ")}{rows.length}{uiText(" 项")}</summary>
     <ul className="inspect-list">{rows.slice(0, limit).map(({ id, key, context }) => {
       const contents = <span className="inspect-item-text"><strong>{nodes.has(id) ? title(id) : id}</strong><small>{context}</small></span>
       return <li key={key}>{onLocate && nodes.has(id) ? <button type="button" className="inspect-item" onClick={()=>onLocate(id)}>{contents}</button> :
         <div className="inspect-item">{contents}</div>}</li>
     })}</ul>
-    {rows.length > limit && <button type="button" className="pane-command" onClick={()=>setLimit(limit+30)}>显示更多影响对象</button>}
+    {rows.length > limit && <button type="button" className="pane-command" onClick={()=>setLimit(limit+30)}>{uiText("显示更多影响对象")}</button>}
   </details>
 }

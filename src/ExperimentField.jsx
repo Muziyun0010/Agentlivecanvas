@@ -1,3 +1,4 @@
+import { uiText } from './i18n.mjs'
 import { useState } from 'react'
 import { rangePosition } from './experiment-plot.mjs'
 
@@ -56,7 +57,7 @@ export function ExperimentField({ label, unit, values, columns, range, selection
         {Array.from({ length: rows }, (_, y) => <div key={y} className="experiment-field-row" role="row">
           {values.slice(y * columns, (y + 1) * columns).map((value, x) => {
             const index = y * columns + x
-            const reading = `${selection?.xLabel ?? '横坐标'} ${x}，${selection?.yLabel ?? '纵坐标'} ${y} · ${exact(value)}`
+            const reading = `${selection?.xLabel ?? uiText('横坐标')} ${x}，${selection?.yLabel ?? uiText('纵坐标')} ${y} · ${exact(value)}`
             return <div key={x} className="experiment-field-cell" role="gridcell"
               aria-selected={selection ? index === selected : undefined} aria-label={onSelect ? undefined : reading}
               title={reading} style={{ '--field-tone': fieldTone(value, min, max) + '%' }}

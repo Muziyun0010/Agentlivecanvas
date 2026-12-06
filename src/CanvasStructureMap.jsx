@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { computeEdgeGeometry, projectEndToWorld, rotateVecByAngle, sideNormalLocal } from '@canvas-harness/core'
 import { portEnd, relationShape } from './board-store.mjs'
 import { portById } from './editor-model.mjs'
@@ -46,7 +45,6 @@ export function structureBounds(nodes, groups = [], routes = []) {
 }
 
 export function CanvasStructureMap({ nodes, routes, groups = [], bounds, focusId, focusRelationId, focusGroupId }) {
-  const markerId = useId()
   const width = 144, height = 96
   if (!bounds) return null
   const spanX = Math.max(1,bounds.right-bounds.left), spanY = Math.max(1,bounds.bottom-bounds.top)
@@ -60,10 +58,6 @@ export function CanvasStructureMap({ nodes, routes, groups = [], bounds, focusId
   }))
   const rows = new Map(nodes.map(row=>[row.id,row]))
   return <svg viewBox={`0 0 ${width} ${height}`} className="canvas-structure-map" aria-hidden="true">
-    <defs><marker id={markerId} viewBox="0 0 5 6" refX="5" refY="3" markerWidth="5" markerHeight="6"
-      markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-      <path d="M0 0 L5 3 L0 6" fill="none" stroke="context-stroke"/>
-    </marker></defs>
     {groups.map(group=>{
       const extent = group.bounds ?? structureBounds(group.memberIds.map(id=>rows.get(id)).filter(Boolean))
       if (!extent) return null
@@ -74,10 +68,7 @@ export function CanvasStructureMap({ nodes, routes, groups = [], bounds, focusId
     })}
     {routes.map(relation=>{
       const points = relation.samples.map(({ x, y }) => `${toX(x)},${toY(y)}`).join(' ')
-      const marker = `url(#${markerId})`
       return <polyline key={relation.id} points={points} strokeDasharray={relation.line === 'dash' || relation.stub ? '3 2' : undefined}
-        markerStart={relation.direction === 'both' ? marker : undefined}
-        markerEnd={['both', 'forward'].includes(relation.direction) ? marker : undefined}
         data-focus={relation.id===focusRelationId || relation.from===focusId || relation.to===focusId} data-operation={relation.operation}/>
     })}
     {nodes.slice().reverse().map(row=>{

@@ -1,18 +1,20 @@
+import { uiText, uiLocale } from './i18n.mjs'
 import { useId, useMemo, useRef, useState } from 'react'
 import { Choice } from './Choice.jsx'
 import { sameIr, validateSemantic } from './project-semantics.mjs'
-import { titleOf } from './project.mjs'
-import './ir-editor.css'
 
-export const irDirections = { input: '输入', output: '输出', bidirectional: '双向' }
+import './ir-editor.css'
+import { titleOf } from './ui-labels.mjs'
+
+export const irDirections = { input: uiText('输入'), output: uiText('输出'), bidirectional: uiText('双向') }
 const initialIr = { version: '1' }
 const listFields = ['interfaces', 'behaviors', 'dataFlows', 'invariants', 'acceptance', 'code', 'bindings']
 const locationIdentity = new Set(['repository', 'revision', 'path', 'symbol', 'startLine', 'endLine'])
 const maxJsonBytes = 2_000_000
 const bindingLimit = 20
 const bindingDetails = [
-  ['signature', '签名', 1600], ['import', '导入方式', 600], ['conditions', '调用条件', 1600],
-  ['configuration', '配置', 1600], ['caveats', '限制和注意事项', 1600],
+  ['signature', uiText('签名'), 1600], ['import', uiText('导入方式'), 600], ['conditions', uiText('调用条件'), 1600],
+  ['configuration', uiText('配置'), 1600], ['caveats', uiText('限制和注意事项'), 1600],
 ]
 const bindingContractFields = new Set(['ecosystem', 'package', 'repository', 'version', 'symbol', 'signature', 'import', 'conditions', 'configuration'])
 
@@ -102,7 +104,7 @@ function ListSection({ title, rows = [], addLabel, onAdd, limit = 40, children }
   </details>
 }
 
-function RemoveRow({ label = '移除', onClick }) {
+function RemoveRow({ label = uiText('移除'), onClick }) {
   return <button type="button" className="inspect-text-action ir-remove-row" onClick={onClick}>{label}</button>
 }
 
@@ -114,20 +116,20 @@ function ObservedDependencyPicker({ observations, onPick }) {
   const item = dependencyIndex === '' ? null : repository?.dependencies[Number(dependencyIndex)]
   if (!observations.length) return null
   return <details className="pane-fold ir-binding-picker">
-    <summary>从仓库依赖添加</summary>
+    <summary>{uiText("从仓库依赖添加")}</summary>
     <div className="ir-edit-list">
-      <SelectField label="仓库观察" value={observation?.id} options={[
-        ['', '选择仓库'], ...observations.map(node => [node.id, `${titleOf(node)} · ${node.semantic.repository.path}`]),
+      <SelectField label={uiText("仓库观察")} value={observation?.id} options={[
+        ['', uiText('选择仓库')], ...observations.map(node => [node.id, `${titleOf(node)} · ${node.semantic.repository.path}`]),
       ]} onChange={id => { setObservationId(id); setDependencyIndex('') }}/>
-      {repository && <SelectField label="已观察依赖" value={dependencyIndex} options={[
-        ['', '选择依赖'], ...repository.dependencies.map((dependency, index) => [String(index),
-          `${dependency.ecosystem ?? 'npm'} · ${dependency.name}${dependency.installed ? ` · 安装 ${dependency.installed.version}`
-            : dependency.locked ? ` · 锁定 ${dependency.locked.version}` : ''}`]),
+      {repository && <SelectField label={uiText("已观察依赖")} value={dependencyIndex} options={[
+        ['', uiText('选择依赖')], ...repository.dependencies.map((dependency, index) => [String(index),
+          `${dependency.ecosystem ?? 'npm'} · ${dependency.name}${dependency.installed ? uiText` · 安装 ${dependency.installed.version}`
+            : dependency.locked ? uiText` · 锁定 ${dependency.locked.version}` : ''}`]),
       ]} onChange={setDependencyIndex}/>}
       {item && <button type="button" className="inspect-text-action" onClick={() => onPick({
         ecosystem: item.ecosystem ?? 'npm', package: item.name, repository: repository.path,
         version: item.installed?.version ?? item.locked?.version ?? '', symbol: '', verification: 'unverified',
-      })}>用此依赖建立绑定</button>}
+      })}>{uiText("用此依赖建立绑定")}</button>}
     </div>
   </details>
 }
@@ -137,9 +139,9 @@ function SdkBindingRow({ item, nodes, evidenceOptions, change, remove }) {
   const reference = nodes.get(evidence.objectId)
   const evidenceNode = reference?.sourceId ? nodes.get(reference.sourceId) : reference
   const sources = evidenceNode?.sources ?? []
-  const sourceOptions = [['', '引用整个对象'], ...sources.map(source => [source.id, source.label ?? source.id])]
+  const sourceOptions = [['', uiText('引用整个对象')], ...sources.map(source => [source.id, source.label ?? source.id])]
   if (evidence.sourceId && !sources.some(source => source.id === evidence.sourceId)) {
-    sourceOptions.push([evidence.sourceId, `已移除来源 · ${evidence.sourceId}`])
+    sourceOptions.push([evidence.sourceId, uiText`已移除来源 · ${evidence.sourceId}`])
   }
   function changeEvidence(field, value) {
     const next = { ...evidence, [field]: value }
@@ -148,30 +150,30 @@ function SdkBindingRow({ item, nodes, evidenceOptions, change, remove }) {
   }
   return <div className="ir-edit-row">
     <div className="ir-edit-inline">
-      <SelectField label="包生态" options={[[ 'npm', 'npm' ], [ 'nuget', 'NuGet' ]]}
+      <SelectField label={uiText("包生态")} options={[[ 'npm', 'npm' ], [ 'nuget', 'NuGet' ]]}
         value={item.ecosystem} onChange={value => change('ecosystem', value)}/>
-      <Field label="包名" value={item.package} onChange={value => change('package', value)} maxLength={160} spellCheck={false}/>
+      <Field label={uiText("包名")} value={item.package} onChange={value => change('package', value)} maxLength={160} spellCheck={false}/>
     </div>
-    <Field label="仓库" value={item.repository} onChange={value => change('repository', value)} maxLength={1024}/>
+    <Field label={uiText("仓库")} value={item.repository} onChange={value => change('repository', value)} maxLength={1024}/>
     <div className="ir-edit-inline">
-      <Field label="版本或范围" value={item.version} onChange={value => change('version', value)} maxLength={120} spellCheck={false}/>
-      <Field label="符号" value={item.symbol} onChange={value => change('symbol', value)} maxLength={240} spellCheck={false}/>
+      <Field label={uiText("版本或范围")} value={item.version} onChange={value => change('version', value)} maxLength={120} spellCheck={false}/>
+      <Field label={uiText("符号")} value={item.symbol} onChange={value => change('symbol', value)} maxLength={240} spellCheck={false}/>
     </div>
     <details className="pane-fold ir-binding-contract">
-      <summary>调用契约</summary>
+      <summary>{uiText("调用契约")}</summary>
       <div className="ir-edit-list">{bindingDetails.map(([key, label, limit]) => <Field key={key} label={label}
         multiline rows={2} value={item[key]} onChange={value => change(key, value)} maxLength={limit}/>)}</div>
     </details>
     <details className="pane-fold ir-binding-contract">
-      <summary>核验与证据 · {item.verification === 'verified' ? '已核验' : '待核验'}</summary>
+      <summary>{uiText("核验与证据 · ")}{item.verification === 'verified' ? uiText('已核验') : uiText('待核验')}</summary>
       <div className="ir-edit-list">
-        <Field label="核验依据" multiline rows={2} value={item.provenance} onChange={value => change('provenance', value)} maxLength={600}/>
-        <Field label="证据网址" type="url" value={evidence.url} onChange={value => changeEvidence('url', value)} maxLength={2048}/>
-        <Field label="证据对象 ID" list={evidenceOptions} value={evidence.objectId} onChange={value => changeEvidence('objectId', value)}
+        <Field label={uiText("核验依据")} multiline rows={2} value={item.provenance} onChange={value => change('provenance', value)} maxLength={600}/>
+        <Field label={uiText("证据网址")} type="url" value={evidence.url} onChange={value => changeEvidence('url', value)} maxLength={2048}/>
+        <Field label={uiText("证据对象 ID")} list={evidenceOptions} value={evidence.objectId} onChange={value => changeEvidence('objectId', value)}
           maxLength={96} spellCheck={false}/>
-        {evidence.objectId && <SelectField label="对象内来源" value={evidence.sourceId} options={sourceOptions}
+        {evidence.objectId && <SelectField label={uiText("对象内来源")} value={evidence.sourceId} options={sourceOptions}
           onChange={value => changeEvidence('sourceId', value)}/>}
-        <SelectField label="核验状态" options={[[ 'unverified', '待核验' ], [ 'verified', '已核验' ]]}
+        <SelectField label={uiText("核验状态")} options={[[ 'unverified', uiText('待核验') ], [ 'verified', uiText('已核验') ]]}
           value={item.verification ?? 'unverified'} onChange={value => change('verification', value)}/>
       </div>
     </details>
@@ -182,7 +184,7 @@ function SdkBindingRow({ item, nodes, evidenceOptions, change, remove }) {
 function SdkBindings({ rows, nodes, entries, add, change, remove }) {
   const evidenceOptions = useId()
   const observations = entries.filter(node => node.semantic?.repository?.dependencies.length && node.semantic.status !== 'rejected')
-  return <ListSection title="SDK 绑定" rows={rows} limit={bindingLimit} addLabel="手动添加 SDK 绑定"
+  return <ListSection title={uiText("SDK 绑定")} rows={rows} limit={bindingLimit} addLabel={uiText("手动添加 SDK 绑定")}
     onAdd={() => add({ ecosystem: 'npm', package: '', repository: '', version: '', symbol: '', verification: 'unverified' })}>
     {(rows?.length ?? 0) < bindingLimit && <ObservedDependencyPicker {...{ observations }} onPick={add}/>}
     {rows?.length > 0 && <datalist id={evidenceOptions}>
@@ -215,70 +217,70 @@ function IrFields({ value, update, addRow, world, renderLocationPicker }) {
       ...(endpoint && ir.dataFlows && { dataFlows: ir.dataFlows.filter(flow => flow.value.from !== key && flow.value.to !== key) }),
     }))
   }
-  const endpoints = [['', '选择端点'], ...['interfaces', 'behaviors'].flatMap(field => (value[field] ?? []).map(({ key, value: item }) =>
-    [key, `${item.id || '未命名'} · ${field === 'interfaces' ? '接口' : '行为'}`]))]
+  const endpoints = [['', uiText('选择端点')], ...['interfaces', 'behaviors'].flatMap(field => (value[field] ?? []).map(({ key, value: item }) =>
+    [key, `${item.id || uiText('未命名')} · ${field === 'interfaces' ? uiText('接口') : uiText('行为')}`]))]
 
   function endpointRow(field, { key, value: item }) {
     const isInterface = field === 'interfaces'
     const affected = value.dataFlows?.filter(flow => flow.value.from === key || flow.value.to === key).length ?? 0
     const change = (name, next) => changeItemField(field, key, name, next)
     return <div className="ir-edit-row" key={key}>
-      <Field label="端点 ID" value={item.id} onChange={value => change('id', value)} maxLength={64} spellCheck={false}/>
+      <Field label={uiText("端点 ID")} value={item.id} onChange={value => change('id', value)} maxLength={64} spellCheck={false}/>
       {isInterface ? <>
-        <SelectField label="方向" value={item.direction} options={Object.entries(irDirections)} onChange={value => change('direction', value)}/>
-        <Field label="类型" value={item.type} onChange={value => change('type', value)} maxLength={240}/>
-        <Field label="说明" multiline rows={2} value={item.details} onChange={value => change('details', value)} maxLength={1600}/>
+        <SelectField label={uiText("方向")} value={item.direction} options={Object.entries(irDirections)} onChange={value => change('direction', value)}/>
+        <Field label={uiText("类型")} value={item.type} onChange={value => change('type', value)} maxLength={240}/>
+        <Field label={uiText("说明")} multiline rows={2} value={item.details} onChange={value => change('details', value)} maxLength={1600}/>
       </> : <>
-        <Field label="触发条件" multiline rows={2} value={item.when} onChange={value => change('when', value)} maxLength={1600}/>
-        <Field label="行为结果" multiline rows={2} value={item.effect} onChange={value => change('effect', value)} maxLength={1600}/>
+        <Field label={uiText("触发条件")} multiline rows={2} value={item.when} onChange={value => change('when', value)} maxLength={1600}/>
+        <Field label={uiText("行为结果")} multiline rows={2} value={item.effect} onChange={value => change('effect', value)} maxLength={1600}/>
       </>}
-      <RemoveRow label={affected ? `移除端点及 ${affected} 条关联数据流` : '移除'} onClick={() => remove(field, key, true)}/>
+      <RemoveRow label={affected ? uiText`移除端点及 ${affected} 条关联数据流` : uiText('移除')} onClick={() => remove(field, key, true)}/>
     </div>
   }
 
   return <>
-    <Field label="IR 版本" value={value.version} onChange={entry => changeField('version', entry)} maxLength={160} autoFocus/>
-    <Field label="边界" multiline rows={2} value={value.boundary} onChange={entry => changeField('boundary', entry)} maxLength={1600}/>
-    <ListSection title="接口" rows={value.interfaces} addLabel="添加接口" onAdd={() => addRow('interfaces', { id: '', direction: 'input', type: '' })}>
+    <Field label={uiText("IR 版本")} value={value.version} onChange={entry => changeField('version', entry)} maxLength={160} autoFocus/>
+    <Field label={uiText("边界")} multiline rows={2} value={value.boundary} onChange={entry => changeField('boundary', entry)} maxLength={1600}/>
+    <ListSection title={uiText("接口")} rows={value.interfaces} addLabel={uiText("添加接口")} onAdd={() => addRow('interfaces', { id: '', direction: 'input', type: '' })}>
       {value.interfaces?.map(row => endpointRow('interfaces', row))}
     </ListSection>
-    <ListSection title="行为" rows={value.behaviors} addLabel="添加行为" onAdd={() => addRow('behaviors', { id: '', when: '', effect: '' })}>
+    <ListSection title={uiText("行为")} rows={value.behaviors} addLabel={uiText("添加行为")} onAdd={() => addRow('behaviors', { id: '', when: '', effect: '' })}>
       {value.behaviors?.map(row => endpointRow('behaviors', row))}
     </ListSection>
-    <ListSection title="数据流" rows={value.dataFlows} addLabel="添加数据流" limit={80}
+    <ListSection title={uiText("数据流")} rows={value.dataFlows} addLabel={uiText("添加数据流")} limit={80}
       onAdd={() => addRow('dataFlows', { from: '', to: '', data: '' })}>
       {value.dataFlows?.map(({ key, value: item }) => <div key={key} className="ir-edit-row">
         <div className="ir-edit-inline">
-          <SelectField label="从" options={endpoints} value={item.from} onChange={entry => changeItemField('dataFlows', key, 'from', entry)}/>
-          <SelectField label="到" options={endpoints} value={item.to} onChange={entry => changeItemField('dataFlows', key, 'to', entry)}/>
+          <SelectField label={uiText("从")} options={endpoints} value={item.from} onChange={entry => changeItemField('dataFlows', key, 'from', entry)}/>
+          <SelectField label={uiText("到")} options={endpoints} value={item.to} onChange={entry => changeItemField('dataFlows', key, 'to', entry)}/>
         </div>
-        <Field label="流经数据" multiline rows={2} value={item.data} onChange={entry => changeItemField('dataFlows', key, 'data', entry)} maxLength={1600}/>
+        <Field label={uiText("流经数据")} multiline rows={2} value={item.data} onChange={entry => changeItemField('dataFlows', key, 'data', entry)} maxLength={1600}/>
         <RemoveRow onClick={() => remove('dataFlows', key)}/>
       </div>)}
     </ListSection>
-    {[['invariants', '不变量'], ['acceptance', '验收条件']].map(([field, title]) => <ListSection key={field} title={title}
-      rows={value[field]} addLabel={`添加${title}`} onAdd={() => addRow(field, '')}>
+    {[['invariants', uiText('不变量')], ['acceptance', uiText('验收条件')]].map(([field, title]) => <ListSection key={field} title={title}
+      rows={value[field]} addLabel={uiText`添加${title}`} onAdd={() => addRow(field, '')}>
       {value[field]?.map(({ key, value: item }) => <div className="ir-edit-row" key={key}>
         <Field label={title} multiline rows={2} value={item} onChange={entry => changeItem(field, key, () => entry)} maxLength={1600}/>
         <RemoveRow onClick={() => remove(field, key)}/>
       </div>)}
     </ListSection>)}
-    <ListSection title="来源映射" rows={value.code} addLabel="手动添加来源" onAdd={() => addRow('code', { repository: '', revision: '', path: '' })}>
+    <ListSection title={uiText("来源映射")} rows={value.code} addLabel={uiText("手动添加来源")} onAdd={() => addRow('code', { repository: '', revision: '', path: '' })}>
       {(value.code?.length ?? 0) < 40 && renderLocationPicker?.({ world, onPick: location => addRow('code', location) })}
       {value.code?.map(({ key, value: item }) => {
         const change = (field, next) => changeItemField('code', key, field, next)
         return <div className="ir-edit-row" key={key}>
-          <SelectField label="来源类型" options={[[ 'code', '代码' ], [ 'document', '文档' ]]}
+          <SelectField label={uiText("来源类型")} options={[[ 'code', uiText('代码') ], [ 'document', uiText('文档') ]]}
             value={item.kind ?? 'code'} onChange={value => change('kind', value)}/>
-          <Field label="仓库" value={item.repository} onChange={value => change('repository', value)} maxLength={1024}/>
-          <Field label="版本" value={item.revision} onChange={value => change('revision', value)} maxLength={160}/>
-          <Field label="文件相对路径" value={item.path} onChange={value => change('path', value)} maxLength={1024} spellCheck={false}/>
-          <Field label="符号或章节" value={item.symbol} onChange={value => change('symbol', value)} maxLength={240}/>
+          <Field label={uiText("仓库")} value={item.repository} onChange={value => change('repository', value)} maxLength={1024}/>
+          <Field label={uiText("版本")} value={item.revision} onChange={value => change('revision', value)} maxLength={160}/>
+          <Field label={uiText("文件相对路径")} value={item.path} onChange={value => change('path', value)} maxLength={1024} spellCheck={false}/>
+          <Field label={uiText("符号或章节")} value={item.symbol} onChange={value => change('symbol', value)} maxLength={240}/>
           <div className="ir-edit-inline">
-            <Field label="起始行" value={item.startLine} onChange={value => change('startLine', value)} inputMode="numeric"/>
-            <Field label="结束行" value={item.endLine} onChange={value => change('endLine', value)} inputMode="numeric"/>
+            <Field label={uiText("起始行")} value={item.startLine} onChange={value => change('startLine', value)} inputMode="numeric"/>
+            <Field label={uiText("结束行")} value={item.endLine} onChange={value => change('endLine', value)} inputMode="numeric"/>
           </div>
-          {item.observed && <small>已关联仓库观察 · {new Date(item.observed.at).toLocaleString('zh-CN')}</small>}
+          {item.observed && <small>{uiText("已关联仓库观察 · ")}{new Date(item.observed.at).toLocaleString(uiLocale)}</small>}
           <RemoveRow onClick={() => remove('code', key)}/>
         </div>
       })}
@@ -320,7 +322,7 @@ export function IrEditor({ value, available, summary, world, onSave, renderLocat
   }
 
   function report(issue) {
-    setError(issue instanceof SyntaxError ? '请输入有效的 JSON。' : issue.message)
+    setError(issue instanceof SyntaxError ? uiText('请输入有效的 JSON。') : issue.message)
   }
 
   function changeMode() {
@@ -335,7 +337,7 @@ export function IrEditor({ value, available, summary, world, onSave, renderLocat
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file) return
-    if (file.size > maxJsonBytes) { setError('IR JSON 文件须小于或等于 2 MB。'); return }
+    if (file.size > maxJsonBytes) { setError(uiText('IR JSON 文件须小于或等于 2 MB。')); return }
     try {
       const json = (await file.text()).replace(/^\uFEFF/, '')
       setEdit(previous => previous === edit ? { ...previous, json } : previous)
@@ -372,7 +374,7 @@ export function IrEditor({ value, available, summary, world, onSave, renderLocat
   if (!edit) return <>
     {summary}
     {available && <button type="button" className="inspect-text-action" data-board-control onClick={begin}>
-      {value ? '编辑结构化 IR' : '添加结构化 IR'}
+      {value ? uiText('编辑结构化 IR') : uiText('添加结构化 IR')}
     </button>}
   </>
 
@@ -382,29 +384,29 @@ export function IrEditor({ value, available, summary, world, onSave, renderLocat
       event.stopPropagation()
       setEdit(null)
     }}>
-    <fieldset disabled={saving} aria-label="结构化 IR 草稿">
+    <fieldset disabled={saving} aria-label={uiText("结构化 IR 草稿")}>
       <div className="ir-edit-actions">
-        <button type="button" className="inspect-text-action" onClick={changeMode}>{edit.mode === 'form' ? '高级 JSON' : '返回表单'}</button>
-        <button type="button" className="inspect-text-action" title="导出为 JSON 文件" onClick={exportJson}>导出草稿</button>
+        <button type="button" className="inspect-text-action" onClick={changeMode}>{edit.mode === 'form' ? uiText('高级 JSON') : uiText('返回表单')}</button>
+        <button type="button" className="inspect-text-action" title={uiText("导出为 JSON 文件")} onClick={exportJson}>{uiText("导出草稿")}</button>
         {edit.mode === 'json' && <>
-          <button type="button" className="inspect-text-action" onClick={() => fileInput.current?.click()}>导入 JSON</button>
+          <button type="button" className="inspect-text-action" onClick={() => fileInput.current?.click()}>{uiText("导入 JSON")}</button>
           <input type="file" hidden ref={fileInput} accept="application/json,.json" onChange={importJson}/>
         </>}
       </div>
-      {edit.mode === 'json' ? <Field label="结构化 IR JSON" multiline rows={10} autoFocus spellCheck={false} value={edit.json} onChange={json => {
+      {edit.mode === 'json' ? <Field label={uiText("结构化 IR JSON")} multiline rows={10} autoFocus spellCheck={false} value={edit.json} onChange={json => {
         setEdit({ ...edit, json }); setError('')
       }}/> : edit.form ? <IrFields value={edit.form} {...{ update, addRow, world, renderLocationPicker }}/>
-        : <div className="ir-edit-actions"><span>保存后会移除结构化 IR。</span>
-          <button type="button" className="inspect-text-action" onClick={() => update(() => makeDraft(initialIr, rowKey))}>新建 IR</button>
+        : <div className="ir-edit-actions"><span>{uiText("保存后会移除结构化 IR。")}</span>
+          <button type="button" className="inspect-text-action" onClick={() => update(() => makeDraft(initialIr, rowKey))}>{uiText("新建 IR")}</button>
         </div>}
     </fieldset>
-    {outdated && <p className="semantic-error" role="alert">IR 已在其他位置更新。可导出当前草稿，再关闭并重新编辑。</p>}
+    {outdated && <p className="semantic-error" role="alert">{uiText("IR 已在其他位置更新。可导出当前草稿，再关闭并重新编辑。")}</p>}
     {error && <p className="semantic-error" role="alert">{error}</p>}
     <div className="ir-edit-actions">
-      <button type="submit" className="inspect-text-action" disabled={saving || outdated}>{saving ? '正在保存…' : '保存 IR'}</button>
-      <button type="button" className="inspect-text-action" disabled={saving} onClick={() => setEdit(null)}>取消</button>
+      <button type="submit" className="inspect-text-action" disabled={saving || outdated}>{saving ? uiText('正在保存…') : uiText('保存 IR')}</button>
+      <button type="button" className="inspect-text-action" disabled={saving} onClick={() => setEdit(null)}>{uiText("取消")}</button>
       {edit.mode === 'form' && edit.form && edit.baseline && <button type="button" className="inspect-text-action ir-remove-row"
-        disabled={saving} onClick={() => update(() => null)}>移除整个 IR</button>}
+        disabled={saving} onClick={() => update(() => null)}>{uiText("移除整个 IR")}</button>}
     </div>
   </form>
 }

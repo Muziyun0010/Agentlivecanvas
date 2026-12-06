@@ -1,11 +1,13 @@
+import { uiText } from './i18n.mjs'
 import { useEffect, useState } from 'react'
 import { CanvasStructureMap, structureBounds, structureRoutes } from './CanvasStructureMap.jsx'
 import { Glyph } from './Glyph.jsx'
 import { Choice } from './Choice.jsx'
-import { resolveObject, titleOf } from './project.mjs'
+import { resolveObject } from './project.mjs'
+import { titleOf } from './ui-labels.mjs'
 
-const labels = { nodes: '对象', relations: '连线', groups: '编组' }
-const operations = { add: '新增', update: '修改', remove: '删除' }
+const labels = { nodes: uiText('对象'), relations: uiText('连线'), groups: uiText('编组') }
+const operations = { add: uiText('新增'), update: uiText('修改'), remove: uiText('删除') }
 
 function proposalSubjects(detail, objects) {
   const subjects = new Map()
@@ -53,14 +55,14 @@ function structureTargets(collection, focus, region) {
 }
 
 function focusCaption(collection, focus) {
-  if (collection === 'groups') return `${focus.title} · ${focus.memberCount} 个成员${focus.collapsed ? ' · 已折叠' : ''}`
+  if (collection === 'groups') return uiText`${focus.title} · ${focus.memberCount} 个成员${focus.collapsed ? uiText(' · 已折叠') : ''}`
   if (collection === 'relations') {
     const [from, to] = focus.endpoints
     const direction = focus.direction === 'both' ? '↔' : focus.direction === 'forward' ? '→' : '—'
     return `${from.title} ${direction} ${to.title}${focus.label ? ` · ${focus.label}` : ''}` +
-      (from.parentId !== to.parentId ? ' · 跨空间' : '')
+      (from.parentId !== to.parentId ? uiText(' · 跨空间') : '')
   }
-  return `${focus.title}${focus.shared ? ' · 复用视图' : ''}${focus.hidden ? ' · 已折叠' : ''}`
+  return `${focus.title}${focus.shared ? uiText(' · 复用视图') : ''}${focus.hidden ? uiText(' · 已折叠') : ''}`
 }
 
 function StructureSide({ side, region, focus, subject, basisRevision, bounds, routes, locationState, onLocate }) {
@@ -69,25 +71,25 @@ function StructureSide({ side, region, focus, subject, basisRevision, bounds, ro
   const targets = new Map(structureTargets(collection, selected, region).map(node => [node.id, node]))
   const omitted = region && Object.values(region.omitted).reduce((sum, count) => sum + count, 0)
   return <figure className="proposal-structure-side">
-    <figcaption><strong>{side === 'before' ? `提案依据 r${basisRevision}` : '拟议结果'}</strong>
+    <figcaption><strong>{side === 'before' ? uiText`提案依据 r${basisRevision}` : uiText('拟议结果')}</strong>
       {region && <small>{region.spaceTitle}</small>}
     </figcaption>
     {bounds && <CanvasStructureMap nodes={region?.nodes ?? []} routes={routes} groups={region?.groups ?? []}
       bounds={bounds} focusId={collection === 'nodes' ? selected?.id : undefined}
       focusRelationId={collection === 'relations' ? selected?.id : undefined} focusGroupId={collection === 'groups' ? selected?.id : undefined}/>}
     {selected ? <p>{focusCaption(collection, selected)}</p> : <p className="inspect-hint">{
-      !region ? '此侧没有该空间' : focus ? `${labels[collection]}位于另一空间` : `此侧没有该${labels[collection]}`
+      !region ? uiText('此侧没有该空间') : focus ? uiText`${labels[collection]}位于另一空间` : uiText`此侧没有该${labels[collection]}`
     }</p>}
     {onLocate && <div className="proposal-structure-locations">{[...targets.values()].map(target => {
       const state = locationState(target)
-      if (state === 'folded') return <small key={target.id}>{target.title} · 当前位于折叠编组</small>
+      if (state === 'folded') return <small key={target.id}>{target.title}{uiText(" · 当前位于折叠编组")}</small>
       if (state !== 'visible') return null
       return <button className="pane-command" type="button" key={target.id}
-        aria-label={`在当前画布定位 ${target.title}`} onClick={() => onLocate(target.id)}>
-        <Glyph name="locate" size={13}/>{targets.size === 1 ? '定位当前画布' : target.title}
+        aria-label={uiText`在当前画布定位 ${target.title}`} onClick={() => onLocate(target.id)}>
+        <Glyph name="locate" size={13}/>{targets.size === 1 ? uiText('定位当前画布') : target.title}
       </button>
     })}</div>}
-    {omitted > 0 && <small>另有 {omitted} 项未显示</small>}
+    {omitted > 0 && <small>{uiText("另有 ")}{omitted}{uiText(" 项未显示")}</small>}
   </figure>
 }
 
@@ -112,24 +114,22 @@ export function ProposalStructureComparison({ projection, world, objects, onLoca
   const hidden = new Set(world.positions.filter(row => row.groups?.some(id => groups.has(id))).map(row => row.id))
   const locationState = target => target.operation !== 'add' && objects.has(target.id) &&
     (hidden.has(target.id) ? 'folded' : 'visible')
-  if (!selected) return <p className="inspect-hint">此项没有可预览的画布位置。</p>
+  if (!selected) return <p className="inspect-hint">{uiText("此项没有可预览的画布位置。")}</p>
 
   return <>
-    {(stale || world.revision !== basisRevision) && <p className="pane-alert" role="status">
-      此提案已过期。预览对应提案依据 r{basisRevision}，当前项目为 r{Math.max(currentRevision, world.revision)}。
+    {(stale || world.revision !== basisRevision) && <p className="pane-alert" role="status">{uiText("此提案已过期。预览对应提案依据 r")}{basisRevision}{uiText("，当前项目为 r")}{Math.max(currentRevision, world.revision)}。
     </p>}
-    {spaces.length > 1 && <div className="proposal-structure-choice">受影响空间
-      <Choice aria-label="受影响空间" value={spaces.indexOf(selected)} onValueChange={value => setSpaceChoice(spaces[Number(value)].scope)}>
+    {spaces.length > 1 && <div className="proposal-structure-choice">{uiText("受影响空间")}<Choice aria-label={uiText("受影响空间")} value={spaces.indexOf(selected)} onValueChange={value => setSpaceChoice(spaces[Number(value)].scope)}>
         {spaces.map((row, index) => <option key={row.scope ?? ''} value={index}>{row.title}</option>)}
       </Choice>
     </div>}
-    <div className="proposal-structure-maps" role="group" aria-label="提案前后的画布结构">
+    <div className="proposal-structure-maps" role="group" aria-label={uiText("提案前后的画布结构")}>
       <StructureSide side="before" region={selected.before} focus={before.focus} routes={routes.before}
         {...{ subject, basisRevision, bounds, locationState, onLocate }}/>
       <StructureSide side="after" region={selected.after} focus={after.focus} routes={routes.after}
         {...{ subject, basisRevision, bounds, locationState, onLocate }}/>
     </div>
-    {legend.length > 0 && <div className="proposal-structure-legend" aria-label="标记含义">{legend.map(([operation, label]) =>
+    {legend.length > 0 && <div className="proposal-structure-legend" aria-label={uiText("标记含义")}>{legend.map(([operation, label]) =>
       <span key={operation} data-operation={operation}>{label}</span>)}</div>}
   </>
 }
@@ -148,7 +148,7 @@ export function ProposalStructure({ detail, world, objects, read, onLocate, init
     if (!open || !id) return
     const controller = new AbortController()
     read(projectId, proposalId, { collection, id }, controller.signal).then(value => {
-      if (value.basisRevision !== basisRevision || value.reviewId !== reviewId) throw Error('提案已更新，请重新读取提案。')
+      if (value.basisRevision !== basisRevision || value.reviewId !== reviewId) throw Error(uiText('提案已更新，请重新读取提案。'))
       if (!controller.signal.aborted) setRequest({ collection, id, retry, value })
     }).catch(error => {
       if (!controller.signal.aborted) setRequest({ collection, id, retry, error: error.message })
@@ -161,23 +161,22 @@ export function ProposalStructure({ detail, world, objects, read, onLocate, init
   const data = current?.value
 
   return <details className="pane-fold proposal-structure" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>画布结构预览</summary>
+    <summary>{uiText("画布结构预览")}</summary>
     {open && <>
-      <div className="proposal-structure-choice">改动对象
-        <Choice aria-label="改动对象" value={chosen.key} onValueChange={setChoice}>
+      <div className="proposal-structure-choice">{uiText("改动对象")}<Choice aria-label={uiText("改动对象")} value={chosen.key} onValueChange={setChoice}>
           {subjects.map(row => <option key={row.key} value={row.key}>{operations[row.operation]}{labels[row.collection]} · {
             (row.key === chosen.key && data?.subject?.title) || row.title
           }</option>)}
         </Choice>
       </div>
-      {!current && <p className="inspect-hint" role="status">正在读取提案依据…</p>}
+      {!current && <p className="inspect-hint" role="status">{uiText("正在读取提案依据…")}</p>}
       {current?.error && <div>
         <p className="pane-alert" role="alert">{current.error}</p>
-        <button className="pane-command" type="button" onClick={() => setRetry(value => value + 1)}>重新读取</button>
+        <button className="pane-command" type="button" onClick={() => setRetry(value => value + 1)}>{uiText("重新读取")}</button>
       </div>}
       {data?.status === 'unavailable' && <p className="inspect-hint">{data.reason === 'missing-basis'
-        ? '缺少提案依据的历史版本。' : '无法从历史版本重建这次提案。'}可继续查看下方变动明细。</p>}
-      {data?.status === 'empty' && <p className="inspect-hint">此项没有可预览的画布位置。</p>}
+        ? uiText('缺少提案依据的历史版本。') : uiText('无法从历史版本重建这次提案。')}{uiText("可继续查看下方变动明细。")}</p>}
+      {data?.status === 'empty' && <p className="inspect-hint">{uiText("此项没有可预览的画布位置。")}</p>}
       {data?.status === 'ready' && <ProposalStructureComparison key={chosen.key} projection={data} {...{ world, objects, onLocate, initialScope }}/>}
     </>}
   </details>

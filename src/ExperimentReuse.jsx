@@ -1,6 +1,8 @@
+import { uiText } from './i18n.mjs'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Choice } from './Choice.jsx'
-import { titleOf } from './project.mjs'
+
+import { titleOf } from './ui-labels.mjs'
 
 export function ExperimentReuse({ world, request, disabled, onLoad }) {
   const [open, setOpen] = useState(false)
@@ -29,7 +31,7 @@ export function ExperimentReuse({ world, request, disabled, onLoad }) {
     const controller = new AbortController()
     const query = new URLSearchParams({ projectId })
     request(`/api/project?${query}`, undefined, { signal: controller.signal }).then(snapshot => {
-      if (snapshot.id !== projectId) throw Error('读取的实验来源与所选项目不一致。')
+      if (snapshot.id !== projectId) throw Error(uiText('读取的实验来源与所选项目不一致。'))
       if (!controller.signal.aborted) setSource({ projectId, snapshot })
     }).catch(error => {
       if (!controller.signal.aborted) setSource({ projectId, error: error.message })
@@ -66,35 +68,35 @@ export function ExperimentReuse({ world, request, disabled, onLoad }) {
     close()
   }}>
     <button ref={opener} type="button" className="inspect-text-action" aria-expanded={open} aria-controls={id} disabled={disabled}
-      onClick={() => open ? close() : setOpen(true)}>从项目复用</button>
+      onClick={() => open ? close() : setOpen(true)}>{uiText("从项目复用")}</button>
     {open && <div id={id} className="pane-form">
-      <div className="inspect-value-line"><span>来源项目</span>
-        <Choice aria-label="实验来源项目" value={projectId} disabled={disabled} onValueChange={value => {
+      <div className="inspect-value-line"><span>{uiText("来源项目")}</span>
+        <Choice aria-label={uiText("实验来源项目")} value={projectId} disabled={disabled} onValueChange={value => {
           setProjectId(value)
           setExperimentId('')
           setSource(null)
         }}>
-          <option value={world.id}>{world.title} · 当前项目</option>
+          <option value={world.id}>{world.title}{uiText(" · 当前项目")}</option>
           {catalog?.projects?.filter(project => project.id !== world.id).map(project => <option key={project.id} value={project.id}>
-            {project.title}{project.branchOf ? ' · 研究分支' : ''}
+            {project.title}{project.branchOf ? uiText(' · 研究分支') : ''}
           </option>)}
         </Choice>
       </div>
-      {experiments.length > 0 && <div className="inspect-value-line"><span>实验</span>
-        <Choice aria-label="选择要复用的实验" value={selected?.id ?? ''} disabled={disabled} onValueChange={setExperimentId}>
-          <option value="" disabled>选择实验</option>
+      {experiments.length > 0 && <div className="inspect-value-line"><span>{uiText("实验")}</span>
+        <Choice aria-label={uiText("选择要复用的实验")} value={selected?.id ?? ''} disabled={disabled} onValueChange={setExperimentId}>
+          <option value="" disabled>{uiText("选择实验")}</option>
           {experiments.map(node => <option key={node.id} value={node.id}>
             {titleOf(node)}{nodes.has(node.parentId) ? ` · ${titleOf(nodes.get(node.parentId))}` : ''}
           </option>)}
         </Choice>
       </div>}
-      {!catalog && <span className="inspect-hint" role="status">正在读取项目列表…</span>}
-      {!snapshot && !source?.error && <span className="inspect-hint" role="status">正在读取实验…</span>}
-      {snapshot && !experiments.length && <span className="inspect-hint">这个项目还没有实验。</span>}
+      {!catalog && <span className="inspect-hint" role="status">{uiText("正在读取项目列表…")}</span>}
+      {!snapshot && !source?.error && <span className="inspect-hint" role="status">{uiText("正在读取实验…")}</span>}
+      {snapshot && !experiments.length && <span className="inspect-hint">{uiText("这个项目还没有实验。")}</span>}
       {error && <span className="pane-alert" role="alert">{error}</span>}
       <div className="experiment-actions">
         <button type="button" className="inspect-text-action" disabled={disabled || !selected}
-          onClick={async () => { if (await onLoad(selected.experiment)) close() }}>用此定义替换草稿</button>
+          onClick={async () => { if (await onLoad(selected.experiment)) close() }}>{uiText("用此定义替换草稿")}</button>
       </div>
     </div>}
   </div>

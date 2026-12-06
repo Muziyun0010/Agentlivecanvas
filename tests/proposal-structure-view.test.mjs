@@ -91,7 +91,7 @@ test('a currently folded object can be reviewed without an action that would unf
   assert.equal((grouping.match(/class="canvas-structure-group"/g) ?? []).length, 2)
 })
 
-test('a route-only proposal renders its persisted control point, port and arrow changes', () => {
+test('a route-only proposal renders its persisted control point and port geometry without decorative arrows', () => {
   const world = { ...base, nodes: [{ ...base.nodes[0], ports: [...defaultPorts,
     { id: 'lower', side: 'bottom', offset: 0.25, direction: 'out', name: '' }] }, ...base.nodes.slice(1)],
   relations: [{ id: 'link', from: 'current', to: 'room', fromPort: 'lower', label: '', path: 'straight' }] }
@@ -105,7 +105,8 @@ test('a route-only proposal renders its persisted control point, port and arrow 
   assert.equal(straight[0], bent[0])
   assert.equal(straight.at(-1), bent.at(-1))
   assert.doesNotMatch(lines[0][2], /marker-start|marker-end/)
-  assert.match(lines[1][2], /stroke-dasharray="3 2".*marker-start.*marker-end/)
+  assert.match(lines[1][2], /stroke-dasharray="3 2"/)
+  assert.doesNotMatch(lines[1][2], /marker-start|marker-end/)
 })
 
 test('a cross-space relation is shown at the local endpoint and identifies the other space', () => {
@@ -114,7 +115,8 @@ test('a cross-space relation is shown at the local endpoint and identifies the o
   const lines = [...ui.matchAll(/<polyline points="([^"]+)"([^>]+)/g)]
   assert.equal(lines.length, 1)
   assert.equal(lines[0][1].split(' ').length, 2)
-  assert.match(lines[0][2], /stroke-dasharray="3 2".*marker-end/)
+  assert.match(lines[0][2], /stroke-dasharray="3 2"/)
+  assert.doesNotMatch(lines[0][2], /marker-start|marker-end/)
   assert.match(ui, /已有对象 → 局部依据 · 依据 · 跨空间/)
   assert.match(ui, /role="option"[^>]*>实验空间<\/div>/)
 })

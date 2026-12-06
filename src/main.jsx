@@ -4,7 +4,7 @@ import { CanvasProvider } from '@canvas-harness/react'
 import { Board, NoteCard } from './Board.jsx'
 import { Conversation } from './Conversation.jsx'
 import { WorkspaceInspector } from './WorkspaceInspector.jsx'
-import { defaultPlacement, discussionEvidenceDraft, resolveObject, titleOf } from './project.mjs'
+import { defaultPlacement, discussionEvidenceDraft, resolveObject } from './project.mjs'
 import { createSession, projectUrl, workbenchDiscussionMessage, workbenchNavigation } from './session.mjs'
 import { attachCanvasHistoryShortcuts, canvasHistoryControls, spaceDirection } from './workspace-view.mjs'
 import { portEditPatch } from './editor-actions.mjs'
@@ -26,17 +26,19 @@ import { newExperimentPatch } from './experiment-workflow.mjs'
 import { objectDragType, readObjectDrag, transferObjects } from './research-actions.mjs'
 import { WorkspacePane } from './WorkspacePane.jsx'
 import { useProjectFolders } from './project-folders.mjs'
+import { uiText, uiLocale, readLanguagePreference, resolveLanguage, writeLanguagePreference } from './i18n.mjs'
 import './style.css'
 import './editor-refinement.css'
 import './prism.css'
 import './panels.css'
 import './workspace-hud.css'
+import { titleOf } from './ui-labels.mjs'
 
 const launch = workbenchNavigation(window.location.search)
 const session = createSession(NoteCard, { initialProjectId: launch.projectId })
 const statuses = {
-  loading: '正在读取', saved: '已保存到本机', pending: '有本地改动', saving: '正在保存',
-  conflict: '版本冲突', offline: '服务连接中断', error: '保存失败',
+  loading: uiText('正在读取'), saved: uiText('已保存到本机'), pending: uiText('有本地改动'), saving: uiText('正在保存'),
+  conflict: uiText('版本冲突'), offline: uiText('服务连接中断'), error: uiText('保存失败'),
 }
 
 function ErrorBar({ view }) {
@@ -46,21 +48,21 @@ function ErrorBar({ view }) {
   return <div className="error-bar" role="alert">
     <span>{error || statuses[status]}</span>
     {status === 'conflict' ? <>
-      <button type="button" className="quiet" onClick={() => setExportText(JSON.stringify(session.pendingPatch() ?? {}, null, 2))}>查看本地改动</button>
+      <button type="button" className="quiet" onClick={() => setExportText(JSON.stringify(session.pendingPatch() ?? {}, null, 2))}>{uiText("查看本地改动")}</button>
       <button type="button" className="quiet" onClick={() => {
-        if (window.confirm('载入已保存的版本，并清除本画布未保存的改动？')) {
+        if (window.confirm(uiText('载入已保存的版本，并清除本画布未保存的改动？'))) {
           setExportText('')
           session.sync(true)
         }
-      }}>载入已保存版本</button>
-    </> : <button type="button" className="quiet" onClick={() => status === 'error' ? session.save() : session.sync()}>重试</button>}
-    {status === 'conflict' && exportText && <textarea readOnly aria-label="未保存的本地改动"
+      }}>{uiText("载入已保存版本")}</button>
+    </> : <button type="button" className="quiet" onClick={() => status === 'error' ? session.save() : session.sync()}>{uiText("重试")}</button>}
+    {status === 'conflict' && exportText && <textarea readOnly aria-label={uiText("未保存的本地改动")}
       value={exportText} onFocus={event => event.target.select()} />}
   </div>
 }
 
-const panelTitles = { context: '检查', discussion: '研究讨论', collaboration: '协作',
-  world: '项目世界', manager: 'Manager', workers: 'Worker', outline: '项目主旨', history: '版本与分支', projects: '项目', runtime: '本机运行', appearance: '使用偏好', experiment: '新建实验' }
+const panelTitles = { context: uiText('检查'), discussion: uiText('研究讨论'), collaboration: uiText('协作'),
+  world: uiText('项目世界'), manager: 'Manager', workers: 'Worker', outline: uiText('项目主旨'), history: uiText('版本与分支'), projects: uiText('项目'), runtime: uiText('本机运行'), appearance: uiText('使用偏好'), experiment: uiText('新建实验') }
 const compactWorkspace = '(max-width:900px)'
 
 function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, panelOpen, mode,
@@ -124,36 +126,36 @@ function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, 
   function menuEntry(key) {
     return <button key={key} type="button" {...paneControl(key, true)}>{panelTitles[key]}</button>
   }
-  return <header className="workspace-hud" ref={header} aria-label="工作空间">
+  return <header className="workspace-hud" ref={header} aria-label={uiText("工作空间")}>
     <div className="hud-location">
       <h1><button type="button" className="hud-project" {...paneControl('projects')}
-        aria-label={world.title + ' · 项目切换与管理'} title={world.title + ' · 项目切换与管理'}>
+        aria-label={world.title + uiText(' · 项目切换与管理')} title={world.title + uiText(' · 项目切换与管理')}>
         <span>{world.title}</span><Glyph name="chevron-down" size={13}/>
       </button></h1>
-      {onAddFolder && <SymbolAction name="folder-add" className="hud-add-folder" size={16} label="添加文件夹到当前项目"
-        title="添加文件夹到当前项目" disabled={folderPending} onClick={() => onAddFolder(null)}/>}
-      {current && <nav className="hud-path" aria-label="画布层级">
-        <SymbolAction name="back" size={15} label="返回上一级" onClick={() => openSpace(current.parentId)} {...dropSpace(current.parentId)}/>
-        {trail.length > 1 && <button type="button" className="hud-root" title="返回根画布" onClick={() => openSpace(null)} {...dropSpace(null)}>根画布</button>}
+      {onAddFolder && <SymbolAction name="folder-add" className="hud-add-folder" size={16} label={uiText("添加文件夹到当前项目")}
+        title={uiText("添加文件夹到当前项目")} disabled={folderPending} onClick={() => onAddFolder(null)}/>}
+      {current && <nav className="hud-path" aria-label={uiText("画布层级")}>
+        <SymbolAction name="back" size={15} label={uiText("返回上一级")} onClick={() => openSpace(current.parentId)} {...dropSpace(current.parentId)}/>
+        {trail.length > 1 && <button type="button" className="hud-root" title={uiText("返回根画布")} onClick={() => openSpace(null)} {...dropSpace(null)}>{uiText("根画布")}</button>}
         {trail.slice(0, -1).map(node => <button className="hud-ancestor" key={node.id} type="button" title={titleOf(node)}
           onClick={() => openSpace(node.id)} {...dropSpace(node.id)}>{titleOf(node)}</button>)}
         <span className="hud-current" aria-current="location" title={titleOf(current)}>{titleOf(current)}</span>
       </nav>}
     </div>
     <ProjectOutlineSummary outline={world.outline} expanded={expanded('outline')} onOpen={() => choosePanel('outline')}/>
-    <nav className="header-actions" aria-label="工作区操作">
-      <SymbolAction name="search" label="搜索与定位" title="搜索与定位 · Ctrl+K" ref={navToggle}
+    <nav className="header-actions" aria-label={uiText("工作区操作")}>
+      <SymbolAction name="search" label={uiText("搜索与定位")} title={uiText("搜索与定位 · Ctrl+K")} ref={navToggle}
         expanded={navOpen} aria-haspopup="dialog" aria-controls="space-navigator" onClick={toggleNavigator}/>
-      <SymbolAction name="world" label="项目世界" className="hud-world" {...paneControl('world')}/>
-      <SymbolAction name="inspector" label="检查" {...paneControl('context')}/>
-      <SymbolAction name="discussion" label="研究讨论" {...paneControl('discussion')}/>
-      <SymbolAction name="people" label={projectCount ? `协作 · ${projectCount} 位在线` : '协作'} {...paneControl('collaboration')}>
+      <SymbolAction name="world" label={uiText("项目世界")} className="hud-world" {...paneControl('world')}/>
+      <SymbolAction name="inspector" label={uiText("检查")} {...paneControl('context')}/>
+      <SymbolAction name="discussion" label={uiText("研究讨论")} {...paneControl('discussion')}/>
+      <SymbolAction name="people" label={projectCount ? uiText`协作 · ${projectCount} 位在线` : uiText('协作')} {...paneControl('collaboration')}>
         {projectCount > 0 && <span className="hud-peer-count" aria-hidden="true">{projectCount}</span>}
       </SymbolAction>
       <div className="workspace-menu-anchor" ref={menu} onKeyDown={menuKeys}>
-        <SymbolAction name="more" label="更多工作区入口" id="workspace-menu-toggle" expanded={menuOpen}
+        <SymbolAction name="more" label={uiText("更多工作区入口")} id="workspace-menu-toggle" expanded={menuOpen}
           aria-controls={menuOpen ? 'workspace-menu' : undefined} onClick={() => setMenuOpen(!menuOpen)}/>
-        {menuOpen && <div className="workspace-menu" id="workspace-menu" aria-label="工作台入口">
+        {menuOpen && <div className="workspace-menu" id="workspace-menu" aria-label={uiText("工作台入口")}>
           <div className="workspace-menu-compact">{menuEntry('world')}</div>
           {menuEntry('history')}{menuEntry('manager')}{menuEntry('workers')}{runtimeAvailable && menuEntry('runtime')}{menuEntry('appearance')}
         </div>}
@@ -161,22 +163,55 @@ function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, 
     </nav>
     <span className="save-indicator" role="status" data-status={status} title={`${statuses[status]} · r${world.revision}`}>
       <span className="status-dot" aria-hidden="true"/>
-      <span className="hud-save-label">{status === 'saved' ? '已保存' : statuses[status]}</span>
+      <span className="hud-save-label">{status === 'saved' ? uiText('已保存') : statuses[status]}</span>
     </span>
   </header>
 }
 
 const appearanceOptions = {
-  font: ['字体', {system:'系统无衬线',serif:'衬线',mono:'等宽'}],
-  template: ['新建对象模板', {note:'笔记',question:'问题',evidence:'证据',ir:'IR'}],
+  font: [uiText('字体'), {system:uiText('系统无衬线'),serif:uiText('衬线'),mono:uiText('等宽')}],
+  template: [uiText('新建对象模板'), {note:uiText('笔记'),question:uiText('问题'),evidence:uiText('证据'),ir:'IR'}],
 }
 function Appearance({value, onChange}) {
+  const [language, setLanguage] = useState(readLanguagePreference)
+  const [changing, setChanging] = useState(false)
+  const [languageError, setLanguageError] = useState('')
+  const changeLanguage = async next => {
+    if (changing || next === language) return
+    setChanging(true)
+    setLanguageError('')
+    try {
+      if (resolveLanguage(next, navigator.language) !== uiLocale) {
+        if (session.read().store?.getInteractionState().mode === 'editing' ||
+            (session.hasUnsaved() && (!await session.save() || session.hasUnsaved()))) {
+          setLanguageError(uiText('请先保存当前画布上的改动。'))
+          return
+        }
+        // Other panes can hold unsaved form drafts, so make the reload explicit.
+        if (!window.confirm(uiText('切换语言会重新加载界面。'))) return
+        writeLanguagePreference(next)
+        window.location.reload()
+      } else {
+        writeLanguagePreference(next)
+        setLanguage(next)
+      }
+    } catch { setLanguageError(uiText('保存失败')) }
+    finally { setChanging(false) }
+  }
   return <div className="appearance-options">
+    <label className="inspect-value-line">
+      {uiText('界面语言')}<Choice aria-label={uiText('界面语言')} value={language} disabled={changing} onValueChange={changeLanguage}>
+        <option value="auto">{uiText('跟随系统')}</option>
+        <option value="zh-CN">简体中文</option>
+        <option value="en">English</option>
+      </Choice>
+    </label>
+    {languageError && <p role="alert" className="workspace-error">{languageError}</p>}
     {Object.entries(appearanceOptions).map(([key,[label,options]])=><label className="inspect-value-line" key={key}>
       {label}<Choice aria-label={label} value={value[key]} onValueChange={choice=>onChange({...value,[key]:choice})}>
         {Object.entries(options).map(([value,text])=><option key={value} value={value}>{text}</option>)}
       </Choice></label>)}
-    <label className="inspect-value-line">动效随系统设置<input type="checkbox" checked={value.motion} onChange={event=>onChange({...value,motion:event.target.checked})}/></label>
+    <label className="inspect-value-line">{uiText("动效随系统设置")}<input type="checkbox" checked={value.motion} onChange={event=>onChange({...value,motion:event.target.checked})}/></label>
   </div>
 }
 
@@ -226,13 +261,13 @@ function App() {
     launchDiscussion.current = null
     const message = workbenchDiscussionMessage(world, address)
     if (message) focusDiscussionMessage(message)
-    else setNotice('链接指向的讨论笔记已不存在。')
+    else setNotice(uiText('链接指向的讨论笔记已不存在。'))
   }, [world])
   const projectId = world?.id
   const follow = followTarget && followTarget.projectId === projectId ? followTarget.id : null
   const setFollow = useCallback(id => {
     if (id && (!projectId || session.read().store?.getInteractionState().mode !== 'idle')) {
-      setNotice('请先结束当前画布操作，再跟随视角。')
+      setNotice(uiText('请先结束当前画布操作，再跟随视角。'))
       return
     }
     followNavigation.current = null
@@ -358,7 +393,7 @@ function App() {
   }, [followTarget, follow, followedScope, followedCamera?.x, followedCamera?.y, followedCamera?.z, store, scope])
 
   async function openNote(node, enter = false) {
-    if (!node) { setNotice('项目中已没有该对象。'); return }
+    if (!node) { setNotice(uiText('项目中已没有该对象。')); return }
     stopFollow()
     if (enter) {
       if (matchMedia(compactWorkspace).matches) dismissPanel()
@@ -406,12 +441,12 @@ function App() {
     const intent = ++panelIntent.current
     const projectId = world.id
     try {
-      if (!await session.save() || session.hasUnsaved()) throw new Error('请先保存当前画布。')
+      if (!await session.save() || session.hasUnsaved()) throw new Error(uiText('请先保存当前画布。'))
       if (session.read().world?.id !== projectId) return
       const { proposalId } = await workspaceRequest(projectUrl('/api/management/worker-writeback', projectId), { taskId })
       if (session.read().world?.id !== projectId) return
       if (panelIntent.current === intent) showPanel('collaboration', proposalId)
-      else setNotice('写回提案已放入待审列表。')
+      else setNotice(uiText('写回提案已放入待审列表。'))
     } catch (error) {
       if (session.read().world?.id === projectId) setNotice(error.message)
     }
@@ -452,7 +487,7 @@ function App() {
   }
   function locateMessage(id) {
     const message = session.read().world.messages.find(row => row.id === id)
-    if (!message) { setNotice('原讨论笔记已删除，证据中保留了摘录。'); return }
+    if (!message) { setNotice(uiText('原讨论笔记已删除，证据中保留了摘录。')); return }
     focusDiscussionMessage(message)
     showPanel('discussion')
   }
@@ -469,13 +504,13 @@ function App() {
     try {
       if (ids.includes(destination) || destination === scope) return
       await session.mutateCanvas(base=>{
-        if (!atOrigin()) throw Error('画布已切换，请从对象当前所在的空间重新拖动。')
+        if (!atOrigin()) throw Error(uiText('画布已切换，请从对象当前所在的空间重新拖动。'))
         const present = new Set(base.nodes.filter(node=>node.parentId===scope).map(node=>node.id))
-        if (ids.some(id=>!present.has(id))) throw Error('部分对象已移动或删除，请重新选择。')
+        if (ids.some(id=>!present.has(id))) throw Error(uiText('部分对象已移动或删除，请重新选择。'))
         return transferObjects(base,ids,destination,false)
       })
       if (!atOrigin()) return
-      setNotice('已移动到目标空间。')
+      setNotice(uiText('已移动到目标空间。'))
       await openSpace(destination,ids[0])
     } catch(error) { if(session.read().world?.id===world.id)setNotice(error.message) }
   }
@@ -490,16 +525,16 @@ function App() {
     const position = { id, x: origin ? origin.x + origin.w + 70 : camera.x + 150,
       y: origin?.y ?? camera.y + 160, w: 330, h: 180 }
     await session.mutateCanvas(base => {
-      if (base.id !== world.id || session.read().scope !== scope) throw Error('画布已切换，请在目标空间重新保存证据。')
+      if (base.id !== world.id || session.read().scope !== scope) throw Error(uiText('画布已切换，请在目标空间重新保存证据。'))
       return { nodes: [{ id, parentId: scope, ...discussionEvidenceDraft(base, messageIds) }], positions: [position] }
     })
     if (session.read().world.id === world.id && session.read().scope === scope) await openSpace(scope, id)
-    setNotice('已保存为画布证据。')
+    setNotice(uiText('已保存为画布证据。'))
   }
   async function changeOutline(outline, expected) {
     return session.mutate(base=>{
       if ((base.outline?.title??'')!==expected.title || (base.outline?.text??'')!==expected.text) {
-        throw Error('项目主旨已有更新，请先核对最新版本。')
+        throw Error(uiText('项目主旨已有更新，请先核对最新版本。'))
       }
       return {outline}
     })
@@ -522,7 +557,7 @@ function App() {
   async function editNodePort(id, action) {
     try {
       await session.mutateCanvas(base => {
-        if (base.id !== world.id || session.read().store !== store) throw Error('画布已切换，请在原画布编辑端口。')
+        if (base.id !== world.id || session.read().store !== store) throw Error(uiText('画布已切换，请在原画布编辑端口。'))
         return portEditPatch(base, id, action)
       })
       return true
@@ -543,12 +578,12 @@ function App() {
     const projectId = world.id
     const command = directory === undefined ? { action: 'choose', scope: folderScope } : { action: 'bind', scope: folderScope, directory }
     const result = await folders.run(command, async () => {
-      if (session.read().world?.id !== projectId) throw Error('当前项目已切换，请重新选择文件夹。')
-      if (!await session.save() || session.hasUnsaved()) throw Error('请先保存当前画布上的改动。')
-      if (session.read().world?.id !== projectId) throw Error('当前项目已切换，请重新选择文件夹。')
+      if (session.read().world?.id !== projectId) throw Error(uiText('当前项目已切换，请重新选择文件夹。'))
+      if (!await session.save() || session.hasUnsaved()) throw Error(uiText('请先保存当前画布上的改动。'))
+      if (session.read().world?.id !== projectId) throw Error(uiText('当前项目已切换，请重新选择文件夹。'))
     })
     if (result?.source && session.read().world?.id === projectId) {
-      setNotice(result.existing ? '这个文件夹已在当前项目中。' : '已将文件夹添加到当前项目。')
+      setNotice(result.existing ? uiText('这个文件夹已在当前项目中。') : uiText('已将文件夹添加到当前项目。'))
       await session.sync()
     }
     return result
@@ -561,13 +596,13 @@ function App() {
     const intent = panelIntent.current
     const stillHere = () => session.read().store === target.store
     await session.mutateCanvas(base => {
-      if (!stillHere()) throw Error('画布已切换，请在原画布中保存实验。')
+      if (!stillHere()) throw Error(uiText('画布已切换，请在原画布中保存实验。'))
       return newExperimentPatch(base, target, definition)
     })
     if (panelIntent.current !== intent || !stillHere()) return
     target.store.setSelection([target.id])
     dismissPanel()
-    setNotice('已添加实验。')
+    setNotice(uiText('已添加实验。'))
   }
   function edit(id) {
     if (matchMedia(compactWorkspace).matches) {
@@ -656,4 +691,5 @@ function App() {
 }
 
 applyAppearance(document.documentElement)
+document.documentElement.lang = uiLocale
 createRoot(document.getElementById('app')).render(<App />)

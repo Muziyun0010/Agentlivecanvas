@@ -1,3 +1,4 @@
+import { uiText } from './i18n.mjs'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Choice } from './Choice.jsx'
 import { RecordEvidence } from './Experiment.jsx'
@@ -70,39 +71,37 @@ export function ExperimentSweep({ archive, onSave }) {
   const values = current ? sweepResults(result.settings.outputId, result.runs, result.settings.sampleIndex) : []
   const unit = metric.unit ? `（${metric.unit}）` : ''
   return <details className="pane-fold experiment-sweep" data-board-control>
-    <summary>参数扫描</summary>
+    <summary>{uiText("参数扫描")}</summary>
     <form className="pane-form" onSubmit={run}>
-      <p className="inspect-hint">每轮全程固定所选参数，保留基线中的其他输入和运行顺序。</p>
+      <p className="inspect-hint">{uiText("每轮全程固定所选参数，保留基线中的其他输入和运行顺序。")}</p>
       <div className="experiment-sweep-field">
-        <span>固定参数</span>
-        <Choice aria-label="固定参数" value={parameter.id} disabled={busy} onValueChange={value => revise(setParameter, value)}>
+        <span>{uiText("固定参数")}</span>
+        <Choice aria-label={uiText("固定参数")} value={parameter.id} disabled={busy} onValueChange={value => revise(setParameter, value)}>
           {parameters.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
         </Choice>
       </div>
-      <label htmlFor={inputId}>取值
-        <input id={inputId} type="text" maxLength={180} required value={input} disabled={busy} aria-describedby={`${inputId}-range`}
+      <label htmlFor={inputId}>{uiText("取值")}<input id={inputId} type="text" maxLength={180} required value={input} disabled={busy} aria-describedby={`${inputId}-range`}
           onChange={event => revise(setInput, event.target.value)} />
       </label>
-      <span className="inspect-hint" id={`${inputId}-range`}>范围 {parameter.min} 至 {parameter.max}{parameter.integer ? ' 的整数' : ''}。用空格或逗号分隔 2 至 {experimentSweepLimit} 个值。</span>
+      <span className="inspect-hint" id={`${inputId}-range`}>{uiText("范围 ")}{parameter.min}{uiText(" 至 ")}{parameter.max}{parameter.integer ? uiText(' 的整数') : ''}{uiText("。用空格或逗号分隔 2 至 ")}{experimentSweepLimit}{uiText(" 个值。")}</span>
       <div className="experiment-sweep-field">
-        <span>比较指标</span>
-        <Choice aria-label="比较指标" value={metric.id} disabled={busy} onValueChange={value => revise(setOutput, value)}>
+        <span>{uiText("比较指标")}</span>
+        <Choice aria-label={uiText("比较指标")} value={metric.id} disabled={busy} onValueChange={value => revise(setOutput, value)}>
           {metrics.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
         </Choice>
       </div>
-      <label htmlFor={`${inputId}-sample`}>测量样本序号
-        <input id={`${inputId}-sample`} type="number" min={0} max={archive.series[0].values.length - 1} step={1}
-          placeholder="末样本" value={sample} disabled={busy} aria-describedby={`${inputId}-sample-hint`}
+      <label htmlFor={`${inputId}-sample`}>{uiText("测量样本序号")}<input id={`${inputId}-sample`} type="number" min={0} max={archive.series[0].values.length - 1} step={1}
+          placeholder={uiText("末样本")} value={sample} disabled={busy} aria-describedby={`${inputId}-sample-hint`}
           onChange={event => revise(setSample, event.target.value)} />
       </label>
-      <span className="inspect-hint" id={`${inputId}-sample-hint`}>0 为初始状态，留空为末样本。</span>
+      <span className="inspect-hint" id={`${inputId}-sample-hint`}>{uiText("0 为初始状态，留空为末样本。")}</span>
       <div className="pane-actions">
-        <button type="submit" className="pane-command" disabled={busy}>运行扫描</button>
-        {progress && <button type="button" className="pane-command" onClick={() => active.current?.abort()}>取消</button>}
+        <button type="submit" className="pane-command" disabled={busy}>{uiText("运行扫描")}</button>
+        {progress && <button type="button" className="pane-command" onClick={() => active.current?.abort()}>{uiText("取消")}</button>}
       </div>
     </form>
-    {progress && <p className="inspect-hint" role="status">已完成 {progress.completed} / {progress.total} 轮。</p>}
-    {result && !current && <p className="inspect-hint" role="status">基线记录已变化。请重新运行扫描。</p>}
+    {progress && <p className="inspect-hint" role="status">{uiText("已完成 ")}{progress.completed} / {progress.total}{uiText(" 轮。")}</p>}
+    {result && !current && <p className="inspect-hint" role="status">{uiText("基线记录已变化。请重新运行扫描。")}</p>}
     {current && <div className="experiment-sweep-results">
       <table className="experiment-samples">
         <caption>{sweepSampleLabel(archive.definition, result.settings.sampleIndex)}</caption>
@@ -110,9 +109,9 @@ export function ExperimentSweep({ archive, onSave }) {
         <tbody>{result.settings.values.map((value, index) => <tr key={value}><td title={String(value)}>{value}</td>
           <td title={String(values[index])}>{values[index]}</td></tr>)}</tbody>
       </table>
-      <p className="inspect-hint">测量值范围 {Math.min(...values)} 至 {Math.max(...values)}{unit}。</p>
+      <p className="inspect-hint">{uiText("测量值范围 ")}{Math.min(...values)}{uiText(" 至 ")}{Math.max(...values)}{unit}。</p>
       <div className="pane-actions"><button type="button" className="pane-command" disabled={busy} onClick={save}>
-        {saving ? '正在保存…' : '保存扫描与各轮记录'}
+        {saving ? uiText('正在保存…') : uiText('保存扫描与各轮记录')}
       </button></div>
     </div>}
     {error && <p className="pane-alert" role="alert">{error}</p>}
@@ -162,7 +161,7 @@ export function QuestionSweepRevalidation({ basis, nodes, question, onSaveEviden
   }
 
   async function read() {
-    await perform('正在读取原扫描存档…', async signal => {
+    await perform(uiText('正在读取原扫描存档…'), async signal => {
       const pinned = await readQuestionSweepArchives(basis, { signal })
       if (signal.aborted) return
       const sources = { basis, proof: pinned }
@@ -178,10 +177,10 @@ export function QuestionSweepRevalidation({ basis, nodes, question, onSaveEviden
   }
 
   async function calculate(sources, definition, plan, outputId, signal) {
-    setProgress('正在复验各轮…')
+    setProgress(uiText('正在复验各轮…'))
     const runs = await runSweepTreatments(plan.treatments, { runtime: experimentRuntime, signal,
-      onAdvance: (completed, total) => setProgress(`已完成 ${completed} / ${total} 轮。`) })
-    if (!sweepResults(outputId, runs, plan.sampleIndex).every(Number.isFinite)) throw Error('当前实验的这个测量时点已不再输出单个数值。')
+      onAdvance: (completed, total) => setProgress(uiText`已完成 ${completed} / ${total} 轮。`) })
+    if (!sweepResults(outputId, runs, plan.sampleIndex).every(Number.isFinite)) throw Error(uiText('当前实验的这个测量时点已不再输出单个数值。'))
     if (!signal.aborted) setFinished({ sources, definitionKey: canonicalExperimentJson(definition), result: {
       archives: sources.proof.archives, experimentId: sources.proof.experimentId, definition, outputId, runs,
     } })
@@ -189,7 +188,7 @@ export function QuestionSweepRevalidation({ basis, nodes, question, onSaveEviden
 
   async function run() {
     if (!plan || !metric) return
-    await perform('正在复验各轮…', async signal => {
+    await perform(uiText('正在复验各轮…'), async signal => {
       setFinished(null)
       await calculate(sources, definition, plan, outputId, signal)
     })
@@ -200,30 +199,29 @@ export function QuestionSweepRevalidation({ basis, nodes, question, onSaveEviden
     setSaved({ result: record, id })
   }
 
-  return <section className="experiment-rerun" aria-label="原条件扫描复验">
+  return <section className="experiment-rerun" aria-label={uiText("原条件扫描复验")}>
     <div className="pane-actions">
       {!proof && <button type="button" className="pane-command" disabled={Boolean(progress)} onClick={read}>
-        {basis.sweep.settings ? '按原条件复验各轮' : '读取原扫描条件'}</button>}
+        {basis.sweep.settings ? uiText('按原条件复验各轮') : uiText('读取原扫描条件')}</button>}
       {plan && <button type="button" className="pane-command" disabled={!metric || Boolean(progress)} onClick={run}>
-        {result ? '重新复验各轮' : '按原条件复验各轮'}</button>}
-      {progress && <button type="button" className="pane-command" onClick={() => active.current?.abort()}>取消</button>}
-      {model && locate && <button type="button" className="pane-command" onClick={() => locate(model.id)}>定位实验</button>}
-      {locate && saved?.id && saved.result === result && <button type="button" className="pane-command" onClick={() => locate(saved.id)}>定位扫描复验</button>}
+        {result ? uiText('重新复验各轮') : uiText('按原条件复验各轮')}</button>}
+      {progress && <button type="button" className="pane-command" onClick={() => active.current?.abort()}>{uiText("取消")}</button>}
+      {model && locate && <button type="button" className="pane-command" onClick={() => locate(model.id)}>{uiText("定位实验")}</button>}
+      {locate && saved?.id && saved.result === result && <button type="button" className="pane-command" onClick={() => locate(saved.id)}>{uiText("定位扫描复验")}</button>}
     </div>
-    {plan && <p className="inspect-hint">原扫描的固定参数 {plan.parameter.label}，取值 {plan.treatments.map(({ value }) => value).join('、')}。</p>}
-    {plan && plan.metrics.length > 1 && <label className="experiment-sweep-field">比较指标
-      <Choice aria-label="比较指标" disabled={Boolean(progress)} value={outputId} onValueChange={setSelected}>
-        <option value="" disabled>选择数值指标</option>
+    {plan && <p className="inspect-hint">{uiText("原扫描的固定参数 ")}{plan.parameter.label}{uiText("，取值 ")}{plan.treatments.map(({ value }) => value).join('、')}。</p>}
+    {plan && plan.metrics.length > 1 && <label className="experiment-sweep-field">{uiText("比较指标")}<Choice aria-label={uiText("比较指标")} disabled={Boolean(progress)} value={outputId} onValueChange={setSelected}>
+        <option value="" disabled>{uiText("选择数值指标")}</option>
         {plan.metrics.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
       </Choice>
     </label>}
     {progress && <p className="inspect-hint" role="status">{progress}</p>}
-    {finished && !result && !progress && <p className="inspect-hint" role="status">复验依据或指标已变化。请重新运行。</p>}
+    {finished && !result && !progress && <p className="inspect-hint" role="status">{uiText("复验依据或指标已变化。请重新运行。")}</p>}
     {(error || assessment.error) && <p className="pane-alert" role="alert">{error || assessment.error}</p>}
     {result && <div className="experiment-view experiment-sweep-results">
       <table className="experiment-samples">
         <caption>{metric.label}{metric.unit ? `（${metric.unit}）` : ''} · {sweepSampleLabel(definition, plan.sampleIndex)}</caption>
-        <thead><tr><th scope="col">{plan.parameter.label}</th><th scope="col">原扫描</th><th scope="col">当前复验</th></tr></thead>
+        <thead><tr><th scope="col">{plan.parameter.label}</th><th scope="col">{uiText("原扫描")}</th><th scope="col">{uiText("当前复验")}</th></tr></thead>
         <tbody>{plan.treatments.map(({ value }, index) => <tr key={value}><th scope="row">{value}</th>
           <td>{originalValues[index]}</td><td>{newValues[index]}</td></tr>)}</tbody>
       </table>

@@ -16,6 +16,19 @@ function patchCore(source) {
   source = 'import { advanceFluid, bindFluidRenderer, presentFluid, visualEdgeGeometry, visualWorldPort, surfaceContains, paintWorkspaceField, prismEdgeState } from "../../../../src/node-fluid.mjs";\nimport { paintPrismEdge, inlineEdgeLabel, arcMetric } from "../../../../src/prism.mjs";\nimport { hitPenPath } from "../../../../src/pen-path.mjs";\n' + source
   source = replace(source, 'const offset = Math.min(CONTROL_MAX, CONTROL_FRACTION * dist);',
     'const offset = Math.min(180, Math.max(18, dist * .38));')
+  // Uniform parameter samples keep the fluid endpoint displacement and label
+  // arc metrics consistent. Bound chord error by the cubic's second derivative,
+  // rather than using only 32 segments even on long or tightly curved edges.
+  source = replace(source, 'var sampleBezier = (p0, c1, c2, p1, segments = BEZIER_SEGMENTS) => {\n  const points = new Array(segments + 1);',
+    `var sampleBezier = (p0, c1, c2, p1, segments) => {
+  if (segments === undefined) {
+    const curvatureBound = 6 * Math.max(
+      Math.hypot(p0.x - 2 * c1.x + c2.x, p0.y - 2 * c1.y + c2.y),
+      Math.hypot(c1.x - 2 * c2.x + p1.x, c1.y - 2 * c2.y + p1.y)
+    );
+    segments = Math.max(BEZIER_SEGMENTS, Math.min(256, Math.ceil(Math.sqrt(curvatureBound / (8 * .035)))));
+  }
+  const points = new Array(segments + 1);`)
   source = replace(source, `    drawEdge(ctx, edge, geom, sourceNode, targetNode, scale, theme, {
       roughEnabled,
       zoom,`, `    drawEdge(ctx, edge, geom, sourceNode, targetNode, scale, theme, {

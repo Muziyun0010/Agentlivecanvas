@@ -1,10 +1,11 @@
+import { uiText, uiLocale } from './i18n.mjs'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { titleOf } from './project.mjs'
+
 import { discussionCitation, discussionMessagePath, isDiscussionCitationSource, maxMessageQuotes } from './discussion-citations.mjs'
 import { discussionHandoff } from './discussion-handoff.mjs'
 import { discussionRunIndex, discussionRunSummary } from './discussion-runs.mjs'
-import { matchingWorkers, retryableDiscussionTask, taskInputsAvailable, taskStates } from './management.mjs'
-import { discussionWorkerWait, workerListenerReadiness } from './worker-listener-status.mjs'
+import { matchingWorkers, retryableDiscussionTask, taskInputsAvailable } from './management.mjs'
+import { workerListenerReadiness } from './worker-listener-status.mjs'
 import { executionPhases, liveExecutionForTask } from './Collaboration.jsx'
 import { Glyph, SymbolAction } from './Glyph.jsx'
 import { ResearchContent } from './ResearchContent.jsx'
@@ -14,10 +15,11 @@ import { attachBubbleFoilInspect, messageToolsGeometry, placeMessageMenu } from 
 import { attachSmoothWheelScroll, capturePrependAnchor, historyPageSize } from './silverwolf/history-scroll.js'
 import { useTransientDismiss } from './transient-ui.mjs'
 import './discussion.css'
+import { titleOf, taskStates, discussionWorkerWait } from './ui-labels.mjs'
 
-const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' })
-const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' })
-const authors = { user: '我', agent: 'AI', gpt: 'GPT', codex: 'Codex' }
+const dateFormat = new Intl.DateTimeFormat(uiLocale, { month: 'numeric', day: 'numeric' })
+const timeFormat = new Intl.DateTimeFormat(uiLocale, { hour: '2-digit', minute: '2-digit' })
+const authors = { user: uiText('我'), agent: 'AI', gpt: 'GPT', codex: 'Codex' }
 const emptyDraft = { text: '', refs: [], quotes: [], error: '' }
 const limit = 10000
 const codexAccepted = (world, { message, management }) => world.messages.some(item => item.id === message.id) &&
@@ -29,9 +31,9 @@ function References({ ids, objects, onLocate, onRemove, label, disabled }) {
   return <div className="context-chips discussion-refs" aria-label={label}>
     {ids.map(id => {
       const object = objects(id)
-      const name = object ? titleOf(object) : '已删除对象'
+      const name = object ? titleOf(object) : uiText('已删除对象')
       return onRemove || object ? <button type="button" key={id} className="discussion-ref" disabled={disabled}
-        title={onRemove ? '移除引用' : '定位对象'} aria-label={(onRemove ? '移除引用 ' : '定位对象 ') + name}
+        title={onRemove ? uiText('移除引用') : uiText('定位对象')} aria-label={(onRemove ? uiText('移除引用 ') : uiText('定位对象 ')) + name}
         onClick={() => onRemove ? onRemove(id) : onLocate(id)}>
         <Glyph name={onRemove ? 'close' : 'locate'} size={13}/><span>{name}</span>
       </button> : <span className="discussion-ref" key={id}>{name}</span>
@@ -43,7 +45,7 @@ function MessageQuotes({ citations = [], replyTo, messages, onLocate, onRemove, 
   const sources = replyTo ? [replyTo, ...citations.filter(quote => quote.messageId !== replyTo.messageId ||
     quote.sourceRevision !== replyTo.sourceRevision || quote.sourceTime !== replyTo.sourceTime)] : citations
   if (!sources.length) return null
-  return <ul className="discussion-quotes" aria-label={onRemove ? '待保存的笔记引用' : replyTo ? '回复与引用' : '引用的笔记'}>
+  return <ul className="discussion-quotes" aria-label={onRemove ? uiText('待保存的笔记引用') : replyTo ? uiText('回复与引用') : uiText('引用的笔记')}>
     {sources.map(citation => {
       const { messageId, sender, excerpt, truncated } = citation
       const exists = isDiscussionCitationSource(citation, messages.get(messageId))
@@ -51,14 +53,14 @@ function MessageQuotes({ citations = [], replyTo, messages, onLocate, onRemove, 
       const replies = citation === replyTo
       return <li key={`${messageId}:${citation.sourceRevision}:${citation.sourceTime}`}>
         <details>
-          <summary><span>{replies ? `回复 ${name}` : name}</span><span className="discussion-quote-snippet">{excerpt}{truncated ? '…' : ''}</span>
-            {!exists && <span className="discussion-quote-missing">已删除</span>}
+          <summary><span>{replies ? uiText`回复 ${name}` : name}</span><span className="discussion-quote-snippet">{excerpt}{truncated ? '…' : ''}</span>
+            {!exists && <span className="discussion-quote-missing">{uiText("已删除")}</span>}
           </summary>
           <blockquote>{excerpt}{truncated ? '…' : ''}</blockquote>
           {exists && <button type="button" className="quiet" onClick={() => onLocate(messageId, citation)}>
-            {replies ? '查看被回复的笔记' : '查看原笔记'}</button>}
+            {replies ? uiText('查看被回复的笔记') : uiText('查看原笔记')}</button>}
         </details>
-        {onRemove && <SymbolAction name="close" size={13} label={'移除笔记引用 ' + [...excerpt].slice(0, 24).join('')}
+        {onRemove && <SymbolAction name="close" size={13} label={uiText('移除笔记引用 ') + [...excerpt].slice(0, 24).join('')}
           disabled={disabled} onClick={() => onRemove(messageId)}/>}
       </li>
     })}
@@ -68,23 +70,23 @@ function MessageQuotes({ citations = [], replyTo, messages, onLocate, onRemove, 
 function TopicIndex({ topics, activeId, objects, selection, onChoose, filter, setFilter, inputRef, panelRef }) {
   const query = filter.trim().toLocaleLowerCase()
   const sections = [
-    ['选区相关', topics.filter(topic => topic.contextIds.some(id => selection.has(id)))],
-    ['对象主题', topics.filter(topic => topic.contextIds.length && !topic.contextIds.some(id => selection.has(id)))],
-    ['项目主题', topics.filter(topic => !topic.contextIds.length)],
+    [uiText('选区相关'), topics.filter(topic => topic.contextIds.some(id => selection.has(id)))],
+    [uiText('对象主题'), topics.filter(topic => topic.contextIds.length && !topic.contextIds.some(id => selection.has(id)))],
+    [uiText('项目主题'), topics.filter(topic => !topic.contextIds.length)],
   ].map(([heading, items]) => [heading, items.filter(topic => !query || [topic.title, ...topic.contextIds.map(id => titleOf(objects(id)))]
     .some(value => value.toLocaleLowerCase().includes(query)))])
-  return <nav className="discussion-topics" id="discussion-topics" aria-label="讨论主题" ref={panelRef}>
+  return <nav className="discussion-topics" id="discussion-topics" aria-label={uiText("讨论主题")} ref={panelRef}>
     <label className="discussion-topic-search"><Glyph name="search" size={14}/>
-      <input ref={inputRef} value={filter} onChange={event => setFilter(event.target.value)} placeholder="搜索主题或对象" aria-label="搜索主题或对象"/>
+      <input ref={inputRef} value={filter} onChange={event => setFilter(event.target.value)} placeholder={uiText("搜索主题或对象")} aria-label={uiText("搜索主题或对象")}/>
     </label>
     <div className="discussion-topic-list">
-      {sections.every(([, items]) => !items.length) && <p>未找到主题</p>}
+      {sections.every(([, items]) => !items.length) && <p>{uiText("未找到主题")}</p>}
       {sections.map(([heading, items]) => items.length > 0 && <section key={heading} aria-label={heading}>
         <h3>{heading}</h3>
         {items.map(topic => <button type="button" key={topic.id ?? 'project'} className="discussion-topic-item"
           aria-current={topic.id === activeId ? 'true' : undefined} onClick={() => onChoose(topic.id)}>
           <span>{topic.title}</span>
-          <span aria-label={topic.count + ' 条笔记'}>{topic.count}</span>
+          <span aria-label={topic.count + uiText(' 条笔记')}>{topic.count}</span>
         </button>)}
       </section>)}
     </div>
@@ -129,12 +131,12 @@ function MessageRing({ bubble, selecting, menuOpen, onOpen, onQuote, onCopy }) {
     '--arc-rest': rest, '--arc-start': actions[0].outline,
     '--arc-middle': actions[1].outline, '--arc-end': actions[2].outline,
   }
-  return <div className="message-tools" role="group" aria-label="笔记快捷操作" style={ringStyle}
+  return <div className="message-tools" role="group" aria-label={uiText("笔记快捷操作")} style={ringStyle}
     inert={selecting && !menuOpen ? true : undefined}>
-    <SymbolAction className="glass-icon" name="more" label="笔记操作" size={14} style={ringActionStyle(actions[0])}
+    <SymbolAction className="glass-icon" name="more" label={uiText("笔记操作")} size={14} style={ringActionStyle(actions[0])}
       aria-haspopup="menu" expanded={menuOpen} aria-controls={menuOpen ? 'discussion-message-menu' : undefined} onClick={onOpen}/>
-    <SymbolAction className="glass-icon" name="quote" label="引用这条笔记" size={14} style={ringActionStyle(actions[1])} onClick={onQuote}/>
-    <SymbolAction className="glass-icon" name="copy" label="复制这条笔记" size={14} style={ringActionStyle(actions[2])} onClick={onCopy}/>
+    <SymbolAction className="glass-icon" name="quote" label={uiText("引用这条笔记")} size={14} style={ringActionStyle(actions[1])} onClick={onQuote}/>
+    <SymbolAction className="glass-icon" name="copy" label={uiText("复制这条笔记")} size={14} style={ringActionStyle(actions[2])} onClick={onCopy}/>
     <svg className="tools-arc" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
       <path className="tools-arc-fill"/>
       <path className="tools-arc-rim"/>
@@ -145,7 +147,7 @@ function MessageRing({ bubble, selecting, menuOpen, onOpen, onQuote, onCopy }) {
   </div>
 }
 
-const codexDraftHints = { offline: '可先入队，等待讨论监听接入', busy: '可先入队，讨论监听忙碌', unknown: '可先入队，监听状态暂不可读' }
+const codexDraftHints = { offline: uiText('可先入队，等待讨论监听接入'), busy: uiText('可先入队，讨论监听忙碌'), unknown: uiText('可先入队，监听状态暂不可读') }
 
 function WorkerState({ run, wait, progress, onOpen, onOpenWorkerResources, onRetry, retrying, retryDisabled, missingInputs, onLocateMessage }) {
   const { task, request } = run
@@ -160,25 +162,25 @@ function WorkerState({ run, wait, progress, onOpen, onOpenWorkerResources, onRet
   return <div className="discussion-worker-state" data-status={task.status}>
     <span role={reply ? undefined : 'status'}>
       {status}
-      {phase && <span className="discussion-worker-phase"> · {progress ? '' : '末阶段 '}{phase}
-        {latest.files?.length > 0 && ` · ${latest.files.length} 个文件`}</span>}
-      {reply && basisRevision !== undefined && <span className="discussion-worker-phase"> · 执行依据 r{basisRevision}</span>}
-      {task.status === 'paused' && lastTransition?.action === 'interrupt' && <span className="discussion-worker-basis"> · 执行端失联</span>}
-      {basisChangedAtResult && <span className="discussion-worker-basis"> · 回写时依据已变化</span>}
-      {changedSinceResult && <span className="discussion-worker-basis"> · 依据在 r{currentBasisChange.revision} 发生变化</span>}
+      {phase && <span className="discussion-worker-phase"> · {progress ? '' : uiText('末阶段 ')}{phase}
+        {latest.files?.length > 0 && uiText` · ${latest.files.length} 个文件`}</span>}
+      {reply && basisRevision !== undefined && <span className="discussion-worker-phase">{uiText(" · 执行依据 r")}{basisRevision}</span>}
+      {task.status === 'paused' && lastTransition?.action === 'interrupt' && <span className="discussion-worker-basis">{uiText(" · 执行端失联")}</span>}
+      {basisChangedAtResult && <span className="discussion-worker-basis">{uiText(" · 回写时依据已变化")}</span>}
+      {changedSinceResult && <span className="discussion-worker-basis">{uiText(" · 依据在 r")}{currentBasisChange.revision}{uiText(" 发生变化")}</span>}
     </span>
-    {reply && (request ? <button type="button" className="quiet" onClick={() => onLocateMessage(request.id)}>查看原请求</button>
-      : <span className="discussion-worker-phase">原请求已不可定位</span>)}
-    {onOpen && <button type="button" className="quiet" aria-label={'查看 Codex 任务 ' + task.title}
-      onClick={() => onOpen(task.id)}>查看任务</button>}
+    {reply && (request ? <button type="button" className="quiet" onClick={() => onLocateMessage(request.id)}>{uiText("查看原请求")}</button>
+      : <span className="discussion-worker-phase">{uiText("原请求已不可定位")}</span>)}
+    {onOpen && <button type="button" className="quiet" aria-label={uiText('查看 Codex 任务 ') + task.title}
+      onClick={() => onOpen(task.id)}>{uiText("查看任务")}</button>}
     {!reply && onOpen && task.discussion.retryOf && <button type="button" className="quiet"
-      onClick={() => onOpen(task.discussion.retryOf)}>查看上次尝试</button>}
+      onClick={() => onOpen(task.discussion.retryOf)}>{uiText("查看上次尝试")}</button>}
     {onRetry && <button type="button" className="quiet" disabled={retryDisabled || missingInputs} onClick={event => {
       event.currentTarget.closest('article')?.focus({ preventScroll: true })
       onRetry(task)
-    }}>{retrying ? '正在重试…' : '重试 Codex'}</button>}
-    {onOpenWorkerResources && <button type="button" className="quiet" onClick={onOpenWorkerResources}>打开执行资源</button>}
-    {missingInputs && <span className="discussion-worker-basis">任务依据或目标空间已移除</span>}
+    }}>{retrying ? uiText('正在重试…') : uiText('重试 Codex')}</button>}
+    {onOpenWorkerResources && <button type="button" className="quiet" onClick={onOpenWorkerResources}>{uiText("打开执行资源")}</button>}
+    {missingInputs && <span className="discussion-worker-basis">{uiText("任务依据或目标空间已移除")}</span>}
     {error && <small className="discussion-worker-error">{error.slice(0, 240).toWellFormed()}{error.length > 240 && '…'}</small>}
   </div>
 }
@@ -190,7 +192,7 @@ function Message({ message, date, selected, selecting, arcMenuOpen, objects, onL
   const quotations = <MessageQuotes citations={message.citations} replyTo={message.replyTo} messages={messageIndex} onLocate={onLocateMessage}/>
   return <article className={'message ' + (sender === 'user' ? 'user' : 'silverwolf')} tabIndex={0}
     data-sender={sender === 'user' ? 'user' : 'silverwolf'} data-selected={selected ? 'true' : undefined} data-message-id={message.id}
-    aria-label={(authors[sender] ?? 'AI') + '的笔记' + (selected ? '，已选中' : '')} aria-keyshortcuts="Space Shift+Space Shift+F10"
+    aria-label={(authors[sender] ?? 'AI') + uiText('的笔记') + (selected ? uiText('，已选中') : '')} aria-keyshortcuts="Space Shift+Space Shift+F10"
     onKeyDown={event => {
       if (event.target !== event.currentTarget) return
       if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
@@ -210,7 +212,7 @@ function Message({ message, date, selected, selecting, arcMenuOpen, objects, onL
           {authors[sender] ?? 'AI'}
         </span>
         <time dateTime={message.ts} title={new Date(message.ts).toLocaleString()}>{timeFormat.format(new Date(message.ts))}</time>
-        <span className="revision" title="记录时的项目版本">r{message.contextRevision}</span>
+        <span className="revision" title={uiText("记录时的项目版本")}>r{message.contextRevision}</span>
       </div>
     </header>
     {message.text && quotations}
@@ -223,14 +225,14 @@ function Message({ message, date, selected, selecting, arcMenuOpen, objects, onL
         onOpen={event => onMenu(message.id, event.currentTarget, null, true)}
         onQuote={() => onQuote([message])} onCopy={() => onCopy([message])}/>
     </div>
-    <References ids={message.contextIds} objects={objects} onLocate={onLocate} label="引用对象"/>
+    <References ids={message.contextIds} objects={objects} onLocate={onLocate} label={uiText("引用对象")}/>
     {run && <WorkerState {...{ run, wait, progress, onOpenWorkerResources, retrying, retryDisabled, missingInputs, onLocateMessage }}
       onOpen={onOpenWorker} onRetry={onRetryWorker}/>}
   </article>
 }
 
 function MessageMenu({ menu, menuRef, count, selected, onClose, onSelect, onCopy, onCopyLink, onCopyHandoff, onQuote, onCaptureEvidence, onDelete }) {
-  return <div className="discussion-menu" id="discussion-message-menu" role="menu" aria-label="笔记操作" ref={menuRef}
+  return <div className="discussion-menu" id="discussion-message-menu" role="menu" aria-label={uiText("笔记操作")} ref={menuRef}
     onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== menu.trigger) onClose()
     }}
@@ -243,13 +245,13 @@ function MessageMenu({ menu, menuRef, count, selected, onClose, onSelect, onCopy
         : (index + (event.key === 'ArrowDown' ? 1 : -1) + actions.length) % actions.length
       actions[next]?.focus()
     }}>
-    <button type="button" role="menuitem" tabIndex={-1} onClick={onSelect}><Glyph name="select" size={15}/>{selected ? '取消选中此条' : '选择笔记'}</button>
-    <button type="button" role="menuitem" tabIndex={-1} onClick={onQuote}><Glyph name="quote" size={15}/>{count > 1 ? '引用已选' : '引用'}</button>
-    <button type="button" role="menuitem" tabIndex={-1} onClick={onCopy}><Glyph name="copy" size={15}/>{count > 1 ? '复制已选' : '复制正文'}</button>
-    <button type="button" role="menuitem" tabIndex={-1} onClick={onCopyLink}><Glyph name="locate" size={15}/>复制此笔记链接</button>
-    <button type="button" role="menuitem" tabIndex={-1} onClick={onCopyHandoff}><Glyph name="relation" size={15}/>复制定位给 ChatGPT</button>
-    {onCaptureEvidence && <button type="button" role="menuitem" tabIndex={-1} onClick={onCaptureEvidence}><Glyph name="note" size={15}/>保存为画布证据</button>}
-    <button type="button" role="menuitem" tabIndex={-1} className="discussion-danger" onClick={onDelete}><Glyph name="trash" size={15}/>{count > 1 ? '删除已选' : '删除'}</button>
+    <button type="button" role="menuitem" tabIndex={-1} onClick={onSelect}><Glyph name="select" size={15}/>{selected ? uiText('取消选中此条') : uiText('选择笔记')}</button>
+    <button type="button" role="menuitem" tabIndex={-1} onClick={onQuote}><Glyph name="quote" size={15}/>{count > 1 ? uiText('引用已选') : uiText('引用')}</button>
+    <button type="button" role="menuitem" tabIndex={-1} onClick={onCopy}><Glyph name="copy" size={15}/>{count > 1 ? uiText('复制已选') : uiText('复制正文')}</button>
+    <button type="button" role="menuitem" tabIndex={-1} onClick={onCopyLink}><Glyph name="locate" size={15}/>{uiText("复制此笔记链接")}</button>
+    <button type="button" role="menuitem" tabIndex={-1} onClick={onCopyHandoff}><Glyph name="relation" size={15}/>{uiText("复制定位给 ChatGPT")}</button>
+    {onCaptureEvidence && <button type="button" role="menuitem" tabIndex={-1} onClick={onCaptureEvidence}><Glyph name="note" size={15}/>{uiText("保存为画布证据")}</button>}
+    <button type="button" role="menuitem" tabIndex={-1} className="discussion-danger" onClick={onDelete}><Glyph name="trash" size={15}/>{count > 1 ? uiText('删除已选') : uiText('删除')}</button>
   </div>
 }
 
@@ -258,7 +260,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
   const { world, store } = view
   const thread = world.threads?.find(item => item.id === threadId)
   const id = thread?.id ?? null
-  const title = thread?.title ?? '项目讨论'
+  const title = thread?.title ?? uiText('项目讨论')
   const subscribeSelection = useCallback(listener => store.subscribe('selection', listener), [store])
   const readSelection = useCallback(() => store.getSelection(), [store])
   const selectedObjects = useSyncExternalStore(subscribeSelection, readSelection, readSelection)
@@ -288,7 +290,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
   const canRequestCodex = localWorker || ['idle', 'busy'].includes(listenerState)
   const codexHint = canRequestCodex && hasText && (discussionWorkers.length
     ? codexDraftHints[listenerState]
-    : '可先入队，等待登记适用的只读 Worker')
+    : uiText('可先入队，等待登记适用的只读 Worker'))
   const { messages, topics, messageIndex } = useMemo(() => {
     const histories = new Map()
     const messageIndex = new Map()
@@ -298,7 +300,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
       if (!histories.has(key)) histories.set(key, [])
       histories.get(key).push(message)
     }
-    const topics = [{ id: null, title: '项目讨论', contextIds: [] }, ...(world.threads ?? [])].map(topic => ({
+    const topics = [{ id: null, title: uiText('项目讨论'), contextIds: [] }, ...(world.threads ?? [])].map(topic => ({
       ...topic, count: histories.get(topic.id)?.length ?? 0,
       latest: histories.get(topic.id)?.at(-1)?.ts ?? topic.createdAt ?? '',
     })).sort((a, b) => b.latest.localeCompare(a.latest))
@@ -323,7 +325,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
   function locateObject(key) {
     const object = objects(key)
     if (object) openNote(object)
-    else onNotice('引用的对象已不在项目中。')
+    else onNotice(uiText('引用的对象已不在项目中。'))
   }
   function locateMessage(key, citation) {
     const current = session.read().world
@@ -471,7 +473,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
       (messageFocus.time === undefined || messageFocus.time === message.ts))
     if (index < 0) {
       setMessageFocus(null)
-      onNotice('链接指向的讨论笔记已不存在。')
+      onNotice(uiText('链接指向的讨论笔记已不存在。'))
       return
     }
     const port = log.current
@@ -566,9 +568,9 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
         const newMessage = () => ({ id: crypto.randomUUID(), text: draft.text, contextIds: refs, ...(id ? { threadId: id } : {}),
           ...(quoteMessageIds.length && { quoteMessageIds }) })
         const requireQuoteSources = base => {
-          if (base.id !== world.id) throw new Error('当前项目已切换。')
+          if (base.id !== world.id) throw new Error(uiText('当前项目已切换。'))
           if (!draft.quotes.every(quote => isDiscussionCitationSource(quote, base.messages.find(row => row.id === quote.messageId)))) {
-            throw new Error('引用的原笔记已删除，请移除这条引用后再保存。')
+            throw new Error(uiText('引用的原笔记已删除，请移除这条引用后再保存。'))
           }
         }
         if (requestCodex) {
@@ -586,7 +588,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
         } else if (quoteMessageIds.length) {
           await session.mutate(base => { requireQuoteSources(base); return { message: newMessage() } })
         } else if (!await session.save(newMessage())) {
-          throw new Error(session.read().error || '笔记未保存，请重试。')
+          throw new Error(session.read().error || uiText('笔记未保存，请重试。'))
         }
         clear()
       } catch (error) {
@@ -595,7 +597,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
           const latest = session.read().world
           if (latest?.id === world.id && codexAccepted(latest, dispatch)) { clear(); return }
         }
-        const fallback = requestCodex ? '未确认 Codex 请求是否入队，草稿已保留。' : '笔记未保存，请重试。'
+        const fallback = requestCodex ? uiText('未确认 Codex 请求是否入队，草稿已保留。') : uiText('笔记未保存，请重试。')
         updateDraft(id, value => ({ ...value, error: error.message || fallback }))
       }
     })
@@ -606,14 +608,14 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
       const retryExists = base => base?.id === world.id && base.management?.tasks.some(row => row.discussion?.retryOf === task.id)
       try {
         await session.mutate(base => {
-          if (base.id !== world.id) throw new Error('当前项目已切换。')
+          if (base.id !== world.id) throw new Error(uiText('当前项目已切换。'))
           return retryExists(base) ? null : { management: { type: 'retryDiscussion', id: task.id, nextId } }
         })
-        if (session.read().world?.id === world.id) onNotice('已将重试交给 Codex。')
+        if (session.read().world?.id === world.id) onNotice(uiText('已将重试交给 Codex。'))
       } catch (error) {
         await session.sync()
         if (session.read().world?.id !== world.id) return
-        onNotice(retryExists(session.read().world) ? '这条讨论已有一次新的尝试。' : error.message || '未能确认 Codex 重试。')
+        onNotice(retryExists(session.read().world) ? uiText('这条讨论已有一次新的尝试。') : error.message || uiText('未能确认 Codex 重试。'))
       }
     })
   }
@@ -634,12 +636,12 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
       const key = crypto.randomUUID()
       try {
         if (!await session.save(undefined, { id: key, title: newTopic.title, contextIds: canonicalRefs(newTopic.refs) })) {
-          throw new Error(session.read().error || '主题未保存，请重试。')
+          throw new Error(session.read().error || uiText('主题未保存，请重试。'))
         }
         setNewTopic(null)
         chooseTopic(key)
       } catch (error) {
-        setNewTopic(value => ({ ...value, error: error.message || '主题未保存，请重试。' }))
+        setNewTopic(value => ({ ...value, error: error.message || uiText('主题未保存，请重试。') }))
       }
     })
   }
@@ -650,7 +652,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
       const added = messagesToQuote.filter(message => !existing.has(message.id))
       if (!added.length) return value
       if (value.quotes.length + added.length > maxMessageQuotes) {
-        return { ...value, error: `一条笔记最多引用 ${maxMessageQuotes} 条笔记。` }
+        return { ...value, error: uiText`一条笔记最多引用 ${maxMessageQuotes} 条笔记。` }
       }
       const quotes = [...value.quotes, ...added.map(message => ({ ...discussionCitation(message), contextIds: message.contextIds }))]
       return { ...value, quotes, error: '' }
@@ -664,8 +666,8 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
     closeMenu(true)
     const text = rows.map(row => [...(row.citations ?? []).map(quote => quote.excerpt.split('\n')
       .map(line => '> ' + line).join('\n') + (quote.truncated ? '…' : '')), row.text].filter(Boolean).join('\n\n')).join('\n\n')
-    try { await navigator.clipboard.writeText(text); onNotice('已复制笔记。') }
-    catch { if (selectionSession.current === selection) setSelectionError('剪贴板不可用，可选择正文进行复制。') }
+    try { await navigator.clipboard.writeText(text); onNotice(uiText('已复制笔记。')) }
+    catch { if (selectionSession.current === selection) setSelectionError(uiText('剪贴板不可用，可选择正文进行复制。')) }
   }
   async function copyMessageLink(message) {
     closeMenu(true)
@@ -673,17 +675,17 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
     const identity = message && { messageId: message.id, sourceRevision: message.contextRevision, sourceTime: message.ts }
     const live = identity && current?.id === world.id && current.messages.find(row => isDiscussionCitationSource(identity, row))
     const path = live && discussionMessagePath(world.id, live)
-    if (!path) { onNotice('这条笔记当前无法定位。'); return }
+    if (!path) { onNotice(uiText('这条笔记当前无法定位。')); return }
     try {
       await navigator.clipboard.writeText(new URL(path, window.location.origin).href)
-      onNotice('已复制此笔记的工作台链接。')
-    } catch { onNotice('无法访问剪贴板，请允许工作台复制后重试。') }
+      onNotice(uiText('已复制此笔记的工作台链接。'))
+    } catch { onNotice(uiText('无法访问剪贴板，请允许工作台复制后重试。')) }
   }
   async function copyHandoff({ messageIds, citations, restoreFocus = false }) {
     closeMenu(restoreFocus)
     const current = session.read()
     if (current.world?.id !== world.id || current.store !== store) {
-      onNotice('当前项目或画布已切换，请重新复制讨论定位。')
+      onNotice(uiText('当前项目或画布已切换，请重新复制讨论定位。'))
       return
     }
     let text
@@ -693,8 +695,8 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
     } catch (error) { onNotice(error.message); return }
     try {
       await navigator.clipboard.writeText(text)
-      onNotice('已复制讨论定位，可粘贴到已连接工作台的 ChatGPT。')
-    } catch { onNotice('无法访问剪贴板，请允许工作台复制后重试。') }
+      onNotice(uiText('已复制讨论定位，可粘贴到已连接工作台的 ChatGPT。'))
+    } catch { onNotice(uiText('无法访问剪贴板，请允许工作台复制后重试。')) }
   }
   async function captureEvidence(rows) {
     if (!rows.length || !onCaptureEvidence || busy.current) return
@@ -704,7 +706,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
     await runAction('capture-evidence', async () => {
       try { await onCaptureEvidence(rows.map(row => row.id)) }
       catch (error) {
-        if (selectionSession.current === selection) setSelectionError(error.message || '保存证据失败。')
+        if (selectionSession.current === selection) setSelectionError(error.message || uiText('保存证据失败。'))
       }
     })
   }
@@ -725,7 +727,7 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
     await runAction('delete', async () => {
       try {
         await session.mutate(base => {
-          if (base.id !== world.id) throw new Error('当前项目已切换。')
+          if (base.id !== world.id) throw new Error(uiText('当前项目已切换。'))
           const present = new Set(base.messages.filter(message => (message.threadId ?? null) === id).map(message => message.id))
           const removeMessages = ids.filter(key => present.has(key))
           return removeMessages.length ? { removeMessages } : null
@@ -736,10 +738,10 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
           setDeletion(null)
           log.current?.focus({ preventScroll: true })
         }
-        onNotice(ids.length === 1 ? '已删除笔记。' : '已删除 ' + ids.length + ' 条笔记。')
+        onNotice(ids.length === 1 ? uiText('已删除笔记。') : uiText('已删除 ') + ids.length + uiText(' 条笔记。'))
       } catch (error) {
         if (selectionSession.current === selection) {
-          setDeletion(previous => previous ? { ...previous, error: error.message || '删除失败，请重试。' } : previous)
+          setDeletion(previous => previous ? { ...previous, error: error.message || uiText('删除失败，请重试。') } : previous)
         }
       }
     })
@@ -757,47 +759,47 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
   }
 
   if (!active) return null
-  return <section className="conversation" aria-label="研究讨论" ref={host} onKeyDown={onEscape}>
+  return <section className="conversation" aria-label={uiText("研究讨论")} ref={host} onKeyDown={onEscape}>
     <MessageArcLighting/>
     <div className="discussion-heading-region">
     <header className="discussion-heading">
       <div className="discussion-title">
         <h2>{title}</h2>
-        <span>{thread?.contextIds.length ? '对象主题' : '项目主题'}</span>
+        <span>{thread?.contextIds.length ? uiText('对象主题') : uiText('项目主题')}</span>
       </div>
       <div className="discussion-toolbar">
-        <SymbolAction name="nav" label="主题索引" ref={indexButton} expanded={topicPanel === 'index'} aria-controls="discussion-topics"
+        <SymbolAction name="nav" label={uiText("主题索引")} ref={indexButton} expanded={topicPanel === 'index'} aria-controls="discussion-topics"
           disabled={activeAction === 'create'}
           onClick={() => { closeMenu(); setTopicPanel(value => value === 'index' ? null : 'index') }}/>
-        <SymbolAction name="plus" label="新建主题" ref={topicCreateButton} expanded={topicPanel === 'create'} disabled={Boolean(activeAction)}
+        <SymbolAction name="plus" label={uiText("新建主题")} ref={topicCreateButton} expanded={topicPanel === 'create'} disabled={Boolean(activeAction)}
           aria-controls={topicPanel === 'create' ? 'discussion-new-topic' : undefined}
           onClick={() => topicPanel === 'create' ? dismissTopicForm() : openTopicForm()}/>
-        <SymbolAction name="relation" label="复制讨论定位给 ChatGPT"
+        <SymbolAction name="relation" label={uiText("复制讨论定位给 ChatGPT")}
           onClick={() => copyHandoff({ messageIds: selectedMessages.map(message => message.id), citations: draft.quotes })}/>
-        {onClose && <SymbolAction name="close" label="关闭讨论" onClick={onClose}/>}
+        {onClose && <SymbolAction name="close" label={uiText("关闭讨论")} onClick={onClose}/>}
       </div>
-      {thread?.contextIds.length > 0 && <References ids={thread.contextIds} objects={objects} onLocate={locateObject} label="主题关联对象"/>}
+      {thread?.contextIds.length > 0 && <References ids={thread.contextIds} objects={objects} onLocate={locateObject} label={uiText("主题关联对象")}/>}
     </header>
     {topicPanel === 'index' && <TopicIndex {...{ topics, objects, filter, setFilter }} activeId={id} selection={canvasSelection}
       onChoose={chooseTopic} inputRef={topicInput} panelRef={topicIndexPanel}/>}
-    {topicPanel === 'create' && <form id="discussion-new-topic" className="discussion-new-topic" aria-label="新建主题"
+    {topicPanel === 'create' && <form id="discussion-new-topic" className="discussion-new-topic" aria-label={uiText("新建主题")}
       ref={topicForm} onSubmit={createTopic}>
       <div className="discussion-topic-entry">
-        <input ref={topicInput} aria-label="主题名称" placeholder="主题名称" value={newTopic.title} maxLength={160} readOnly={activeAction === 'create'}
+        <input ref={topicInput} aria-label={uiText("主题名称")} placeholder={uiText("主题名称")} value={newTopic.title} maxLength={160} readOnly={activeAction === 'create'}
           onChange={event => setNewTopic(value => ({ ...value, title: event.target.value, error: '' }))}/>
-        <SymbolAction type="submit" name="check" size={16} label={activeAction === 'create' ? '正在创建主题' : '创建主题'}
+        <SymbolAction type="submit" name="check" size={16} label={activeAction === 'create' ? uiText('正在创建主题') : uiText('创建主题')}
           disabled={Boolean(activeAction) || conflict || !newTopic.title.trim()}/>
-        <SymbolAction name="close" size={15} label="关闭新建主题" onClick={() => dismissTopicForm(true)}
+        <SymbolAction name="close" size={15} label={uiText("关闭新建主题")} onClick={() => dismissTopicForm(true)}
           disabled={activeAction === 'create'}/>
       </div>
-      <References ids={newTopic.refs} objects={objects} label="主题关联对象"
+      <References ids={newTopic.refs} objects={objects} label={uiText("主题关联对象")}
         onRemove={key => setNewTopic(value => ({ ...value, refs: value.refs.filter(ref => ref !== key) }))} disabled={activeAction === 'create'}/>
       {newTopic.error && <p className="discussion-error" role="alert">{newTopic.error}</p>}
     </form>}
     </div>
     <div className="thread-shell">
       <div className="thread-depth" aria-hidden="true"><canvas className="thread-field"/></div>
-      <div ref={log} className="thread-viewport" role="log" aria-label={title + '笔记'} tabIndex={0} onScroll={event => {
+      <div ref={log} className="thread-viewport" role="log" aria-label={title + uiText('笔记')} tabIndex={0} onScroll={event => {
         const port = event.currentTarget
         reading.current = { top: port.scrollTop, bottom: port.scrollHeight - port.clientHeight - port.scrollTop <= 3 }
         if (menu) {
@@ -806,8 +808,8 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
         }
         if (port.scrollTop < 32) earlier()
       }}>
-        {!messages.length && <p className="chat-empty">还没有笔记。</p>}
-        {first > 0 && <button className="plain earlier" type="button" onClick={earlier}>更早的笔记 ↑</button>}
+        {!messages.length && <p className="chat-empty">{uiText("还没有笔记。")}</p>}
+        {first > 0 && <button className="plain earlier" type="button" onClick={earlier}>{uiText("更早的笔记 ↑")}</button>}
         <div id="messages" ref={list} data-selecting={selectedMessages.length ? 'true' : undefined} data-context-menu={menu ? 'true' : undefined}>
           {messages.slice(first).map((message, index) => {
             const date = new Date(message.ts)
@@ -831,31 +833,31 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
         </div>
       </div>
     </div>
-    {selectedMessages.length > 0 && <div className="discussion-selection" role="group" aria-label="已选笔记操作">
-      <span>已选 {selectedMessages.length} 条</span>
-      <SymbolAction name="quote" label="引用已选" size={16} onClick={() => quote(selectedMessages)}/>
-      <SymbolAction name="copy" label="复制已选" size={16} onClick={() => copy(selectedMessages)}/>
-      {onCaptureEvidence && <SymbolAction name="note" label="保存已选为画布证据" size={16}
+    {selectedMessages.length > 0 && <div className="discussion-selection" role="group" aria-label={uiText("已选笔记操作")}>
+      <span>{uiText("已选 ")}{selectedMessages.length}{uiText(" 条")}</span>
+      <SymbolAction name="quote" label={uiText("引用已选")} size={16} onClick={() => quote(selectedMessages)}/>
+      <SymbolAction name="copy" label={uiText("复制已选")} size={16} onClick={() => copy(selectedMessages)}/>
+      {onCaptureEvidence && <SymbolAction name="note" label={uiText("保存已选为画布证据")} size={16}
         disabled={Boolean(activeAction)} onClick={() => captureEvidence(selectedMessages)}/>}
-      <SymbolAction name="trash" label="删除已选" size={16} onClick={event => askDelete(selectedMessages, event.currentTarget)}/>
-      <SymbolAction name="close" label="取消选择" size={16} onClick={() => { clearSelection(); log.current?.focus({ preventScroll: true }) }}/>
+      <SymbolAction name="trash" label={uiText("删除已选")} size={16} onClick={event => askDelete(selectedMessages, event.currentTarget)}/>
+      <SymbolAction name="close" label={uiText("取消选择")} size={16} onClick={() => { clearSelection(); log.current?.focus({ preventScroll: true }) }}/>
     </div>}
     {selectionError && <p className="discussion-error" role="alert">{selectionError}</p>}
-    {deletion && <div className="discussion-confirm" role="group" aria-label="确认删除笔记">
-      <span>{deletion.ids.length === 1 ? '删除这条笔记？' : '删除 ' + deletion.ids.length + ' 条笔记？'}</span>
-      <button type="button" className="quiet" ref={cancelDelete} disabled={activeAction === 'delete'} onClick={dismissDelete}>取消</button>
+    {deletion && <div className="discussion-confirm" role="group" aria-label={uiText("确认删除笔记")}>
+      <span>{deletion.ids.length === 1 ? uiText('删除这条笔记？') : uiText('删除 ') + deletion.ids.length + uiText(' 条笔记？')}</span>
+      <button type="button" className="quiet" ref={cancelDelete} disabled={activeAction === 'delete'} onClick={dismissDelete}>{uiText("取消")}</button>
       <button type="button" className="discussion-danger" disabled={Boolean(activeAction)} onClick={removeMessages}
-        aria-label="确认删除笔记">{activeAction === 'delete' ? '删除中' : '删除'}</button>
+        aria-label={uiText("确认删除笔记")}>{activeAction === 'delete' ? uiText('删除中') : uiText('删除')}</button>
       {deletion.error && <p className="discussion-error" role="alert">{deletion.error}</p>}
     </div>}
     <footer className="chat-footer">
       <form ref={form} className="composer-card" onSubmit={submit}>
         <canvas className="composer-fluid" hidden aria-hidden="true"/>
-        <References ids={draft.refs} objects={objects} label="待保存引用" disabled={sendingDraft}
+        <References ids={draft.refs} objects={objects} label={uiText("待保存引用")} disabled={sendingDraft}
           onRemove={key => updateDraft(id, value => ({ ...value, refs: value.refs.filter(ref => ref !== key) }))}/>
         <MessageQuotes citations={draft.quotes} messages={messageIndex} onLocate={locateMessage} disabled={sendingDraft}
           onRemove={key => updateDraft(id, value => ({ ...value, quotes: value.quotes.filter(quote => quote.messageId !== key), error: '' }))}/>
-        <textarea id="input" ref={input} aria-label="讨论笔记" placeholder="写一条笔记…" rows={1} maxLength={limit}
+        <textarea id="input" ref={input} aria-label={uiText("讨论笔记")} placeholder={uiText("写一条笔记…")} rows={1} maxLength={limit}
           value={draft.text} readOnly={sendingDraft} onChange={event => updateDraft(id, value => ({ ...value, text: event.target.value, error: '' }))}
           onKeyDown={event => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
@@ -863,24 +865,24 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
             if (canSubmit) event.currentTarget.form.requestSubmit(noteSubmit.current)
           }}/>
         {(draft.error || conflict || missingQuote) && <p className="discussion-error" role="alert">
-          {draft.error || (conflict ? '项目版本存在冲突，处理后可继续保存。' : '请移除已删除的笔记引用后再保存。')}
+          {draft.error || (conflict ? uiText('项目版本存在冲突，处理后可继续保存。') : uiText('请移除已删除的笔记引用后再保存。'))}
         </p>}
         <div className="composer-bar">
-          {activeAction === 'post' && <small role="status">正在保存…</small>}
+          {activeAction === 'post' && <small role="status">{uiText("正在保存…")}</small>}
           {codexHint && <div className="discussion-codex-hint">
             <small id="discussion-codex-readiness">{codexHint}</small>
             {!discussionWorkers.length && onOpenWorkerResources &&
-              <button type="button" className="quiet" onClick={onOpenWorkerResources}>打开执行资源</button>}
+              <button type="button" className="quiet" onClick={onOpenWorkerResources}>{uiText("打开执行资源")}</button>}
           </div>}
           <div className="discussion-submit-actions">
             {canRequestCodex && <button type="submit" value="codex" className="discussion-codex-submit" disabled={!canSubmit || !hasText}
-              aria-label={activeAction === 'codex' ? '正在提交给 Codex' : '让 Codex 执行这条笔记'}
-              title="让 Codex 执行这条笔记"
+              aria-label={activeAction === 'codex' ? uiText('正在提交给 Codex') : uiText('让 Codex 执行这条笔记')}
+              title={uiText("让 Codex 执行这条笔记")}
               aria-describedby={codexHint ? 'discussion-codex-readiness' : undefined}>
-              {activeAction === 'codex' ? '提交中…' : 'Codex'}
+              {activeAction === 'codex' ? uiText('提交中…') : 'Codex'}
             </button>}
             <SymbolAction ref={noteSubmit} type="submit" name="send" size={19} className="discussion-note-submit"
-              label="保存讨论笔记" title="保存讨论笔记（Enter）" aria-keyshortcuts="Enter" disabled={!canSubmit}/>
+              label={uiText("保存讨论笔记")} title={uiText("保存讨论笔记（Enter）")} aria-keyshortcuts="Enter" disabled={!canSubmit}/>
           </div>
         </div>
       </form>

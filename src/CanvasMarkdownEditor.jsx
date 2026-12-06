@@ -1,3 +1,4 @@
+import { uiText } from './i18n.mjs'
 import { handleEnter } from '@canvas-harness/core'
 import { createRoot } from 'react-dom/client'
 import { ResearchContent } from './ResearchContent.jsx'
@@ -6,7 +7,7 @@ import { markdownEdit } from './markdown-edit.mjs'
 import './canvas-markdown-editor.css'
 
 const commands = [
-  ['bold', '加粗'], ['formula', '公式'], ['code', '代码块'], ['list', '列表'], ['table', '表格'],
+  ['bold', uiText('加粗')], ['formula', uiText('公式')], ['code', uiText('代码块')], ['list', uiText('列表')], ['table', uiText('表格')],
 ]
 const plainShortcuts = { b: 'bold', i: 'italic', e: 'inlineCode', k: 'link' }
 
@@ -36,7 +37,7 @@ export function mountMarkdownTools({ wrap, input, node, save, leave, cancel, isC
   function replace(transform) {
     if (!transform || isComposing()) return
     if (transform.value.length > input.maxLength) {
-      status.textContent = '已达到正文长度上限。'
+      status.textContent = uiText('已达到正文长度上限。')
       return
     }
     input.focus({ preventScroll: true })
@@ -75,25 +76,25 @@ export function mountMarkdownTools({ wrap, input, node, save, leave, cancel, isC
 
   tools.className = 'markdown-editor-tools'
   tools.setAttribute('role', 'group')
-  tools.setAttribute('aria-label', 'Markdown 格式')
+  tools.setAttribute('aria-label', uiText('Markdown 格式'))
   for (const [command, label] of commands) button(tools, label, () => format(command))
   if (sources.length) {
     const citation = doc.createElement('span')
     citation.className = 'markdown-editor-citation'
     tools.append(citation)
     citationRoot = createRoot(citation)
-    citationRoot.render(<Choice value="" aria-label="插入来源引用" onValueChange={id => { if (id) format('citation', id) }}>
-      <option value="" disabled>引用</option>
+    citationRoot.render(<Choice value="" aria-label={uiText("插入来源引用")} onValueChange={id => { if (id) format('citation', id) }}>
+      <option value="" disabled>{uiText("引用")}</option>
       {sources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
     </Choice>)
   }
 
   preview.className = 'markdown-editor-preview'
-  preview.setAttribute('aria-label', '正文预览')
+  preview.setAttribute('aria-label', uiText('正文预览'))
   preview.setAttribute('role', 'region')
   preview.tabIndex = 0
   preview.hidden = true
-  const toggle = button(tools, '预览', () => {
+  const toggle = button(tools, uiText('预览'), () => {
     preview.hidden = !preview.hidden
     toggle.setAttribute('aria-pressed', String(!preview.hidden))
     wrap.toggleAttribute('data-preview', !preview.hidden)
@@ -107,10 +108,10 @@ export function mountMarkdownTools({ wrap, input, node, save, leave, cancel, isC
   actions.className = 'markdown-editor-actions'
   status.setAttribute('role', 'status')
   actions.append(status)
-  const cancelButton = button(actions, '取消', cancel)
-  cancelButton.title = '取消 · Esc'
-  const saveButton = button(actions, '保存', save)
-  saveButton.title = '保存 · Ctrl+Enter'
+  const cancelButton = button(actions, uiText('取消'), cancel)
+  cancelButton.title = uiText('取消 · Esc')
+  const saveButton = button(actions, uiText('保存'), save)
+  saveButton.title = uiText('保存 · Ctrl+Enter')
 
   wrap.classList.add('markdown-editor')
   wrap.prepend(tools)

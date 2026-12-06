@@ -94,6 +94,18 @@ textarea::placeholder { color: var(--muted); }
 .note-kind.card-control { padding-left: 0; font-weight: 600; }
 .stable-label { overflow: hidden; text-overflow: ellipsis; }
 .note-foot { justify-content: space-between; flex: none; height: var(--note-foot-line); margin-top: auto; }
+.note-foot > :not(.note-tags) { flex-shrink: 0; white-space: nowrap; }
+.note-foot[data-outside="true"] {
+  position: absolute; z-index: 3; inset-block-start: calc(100% + 12px); inset-inline-start: 0;
+  width: max-content; min-width: 100%; max-width: max(100%, 260px); margin-top: 0;
+}
+.research-note .note-foot[data-outside="true"] :is(.card-control,.note-tags,.note-port-count) {
+  color: var(--secondary); text-shadow: 0 1px 3px var(--canvas);
+}
+.research-note .note-foot[data-outside="true"] :is(.space-action,.more-text) { color: var(--accent); }
+.research-note .note-foot .more-text[data-available="false"] { visibility: hidden; pointer-events: none; }
+.note-foot .more-text { min-width: 32px; }
+:root[lang="en"] .note-foot .more-text { min-width: 54px; }
 .card-control { min-height: 0; padding: 0 3px; color: var(--muted); font-size: var(--note-meta); line-height: 16px; }
 .note-foot .space-action { padding-left: 0; }
 .note-foot [data-populated="true"] { color: var(--accent); }
@@ -120,6 +132,7 @@ textarea::placeholder { color: var(--muted); }
   position: absolute; transform: translate(calc(-100% - 5px), calc(-100% - 3px));
   color: var(--accent); font: 10px/1.2 var(--mono); pointer-events: none; white-space: nowrap;
 }
+.space-marker[data-outside="true"] { transform: translate(-100%, 8px); }
 .edge-actions {
   position: absolute; z-index: 2; display: flex; gap: 4px; padding: 3px;
   transform: translate(-50%, calc(-100% - 14px));

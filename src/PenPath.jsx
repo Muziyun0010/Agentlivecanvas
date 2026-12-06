@@ -1,3 +1,4 @@
+import { uiText } from './i18n.mjs'
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { screenToWorld, worldToScreen } from '@canvas-harness/core'
 import { addBoardObject, drawingColors } from './board-store.mjs'
@@ -112,7 +113,7 @@ export function attachPenPathInput(viewport, store, options, onPreview) {
       : direct && !target ? 'accept' : completion === 'closed' ? 'close'
       : completion === 'open' ? 'last' : target ? 'move' : 'add'
     if (mode === 'add' && anchors.length >= maxDrawingPoints) {
-      options().onNotice?.('路径锚点已达上限。请点击末端或按 Enter 完成。')
+      options().onNotice?.(uiText('路径锚点已达上限。请点击末端或按 Enter 完成。'))
       return
     }
     const index = target?.index ?? anchors.length

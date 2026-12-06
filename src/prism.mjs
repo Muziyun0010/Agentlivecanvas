@@ -208,25 +208,8 @@ export function paintPrismEdge(ctx,points,edge,source,target,options={}){
   ctx.strokeStyle=gradient(ctx,first.x,first.y,last.x,last.y,[
     [0,mixColor(light.start,prism.ice,.40)],[.52,mixColor(light.mid,prism.ice,.28)],[1,mixColor(light.end,prism.ice,.52)]])
   ctx.lineWidth=width*.58;ctx.globalAlpha=.79+.18*focus;ctx.stroke()
-  if (edge.data?.direction === 'forward' || edge.data?.direction === 'both') {
-    ctx.setLineDash([])
-    ctx.lineWidth = 1.4 * unit
-    ctx.strokeStyle = mixColor(light.end, prism.ice, .62)
-    ctx.globalAlpha = .93
-    const size = Math.min(7 * unit, metric.total / 7)
-    const ends = edge.data.direction === 'both' ? [-1, 1] : [1]
-    for (const direction of ends) {
-      const distance = direction === 1 ? metric.total - size : size
-      const tip = atArc(metric, distance).point
-      const tail = atArc(metric, distance - direction * size).point
-      const dx = tip.x - tail.x, dy = tip.y - tail.y
-      ctx.beginPath()
-      ctx.moveTo(tail.x - dy * .45, tail.y + dx * .45)
-      ctx.lineTo(tip.x, tip.y)
-      ctx.lineTo(tail.x + dy * .45, tail.y - dx * .45)
-      ctx.stroke()
-    }
-  }
+  // Ports express the visual direction; relation semantics never add arrows
+  // or a separate stroke on top of the optical guide.
   if(label&&!options.editing){
     ctx.globalAlpha=1
     ctx.font=label.font;ctx.textAlign='center';ctx.textBaseline='middle'

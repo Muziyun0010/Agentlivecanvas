@@ -119,12 +119,16 @@ test('the mounted card measures late widget growth and fits the content in one e
     }
     return find(card, element => element.props.className === 'card-control more-text')?.props
   }
-  assert.equal(render(), undefined)
-  assert.deepEqual([...observer.targets], [region, region.firstElementChild])
+  const initial = render()
+  assert.equal(initial.disabled, true)
+  assert.equal(initial['aria-hidden'], true)
+  assert.equal(initial['data-available'], false)
+  assert.deepEqual([...observer.targets], [region, heading, region.firstElementChild])
   region.scrollHeight = 159
   observer.notify([{ target: region.firstElementChild }])
   const expand = render()
   assert.equal(expand.children, '展开')
+  assert.equal(expand.disabled, false)
   const original = node.h
   const previousObserver = observer
   expand.onClick()
@@ -133,12 +137,16 @@ test('the mounted card measures late widget growth and fits the content in one e
   assert.equal(previousObserver.targets.size, 0)
   const collapse = render()
   assert.equal(collapse.children, '收起')
+  assert.equal(collapse.disabled, false)
   collapse.onClick()
   assert.equal(node.h, original)
   render()
   region.scrollHeight = 32
   observer.notify([{ target: region.firstElementChild }])
-  assert.equal(render(), undefined)
+  const idle = render()
+  assert.equal(idle.disabled, true)
+  assert.equal(idle['aria-hidden'], true)
+  assert.equal(idle['data-available'], false)
   cleanup()
   assert.equal(observer.targets.size, 0)
 })

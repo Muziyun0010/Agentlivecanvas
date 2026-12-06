@@ -1,3 +1,4 @@
+import { uiText } from './i18n.mjs'
 import { Children, Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Glyph } from './Glyph.jsx'
 import './choice.css'
@@ -162,7 +163,7 @@ export function Choice({ children, value, defaultValue, onValueChange, name, dis
         event.currentTarget.focus({ preventScroll: true })
         if (expanded) close(); else open()
       }} onBlur={event => { if (!menu.current?.contains(event.relatedTarget)) close() }}>
-      <span className="choice-value">{selected?.contents ?? '选择'}</span><Glyph name="chevron-down" size={12}/>
+      <span className="choice-value">{selected?.contents ?? uiText('选择')}</span><Glyph name="chevron-down" size={12}/>
     </button>
     <div ref={menu} popover="auto" id={listId} className="choice-menu" role="listbox" aria-label={label} aria-labelledby={labelledBy}
       onClick={event => { event.preventDefault(); event.stopPropagation() }}

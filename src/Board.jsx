@@ -1,16 +1,17 @@
+import { uiText } from './i18n.mjs'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createDefaultTextareaEditor, hitTestAny, nodeAABB, nodeLocalToWorld, paste, readClipboardFromDataTransfer, screenToWorld } from '@canvas-harness/core'
 import { Canvas, useCamera, useEdges, useInteractionMode, useNode, useNodes, useSelection } from '@canvas-harness/react'
 import { accent, addBoardObject, addRelation, applyBoardAttention, canvasBackground, noteAttention,
-  noteAttentionColor, noteFrameLayout, noteIsFolded, noteType, noteUsesCompactLayout, portEnd } from './board-store.mjs'
+  noteAttentionColor, noteFooterOutside, noteFrameLayout, noteIsFolded, noteType, noteUsesCompactLayout, portEnd } from './board-store.mjs'
 import { attachBoardInput, sampleDrawingColor } from './board-input.mjs'
 import { boardTextIntake } from './board-intake.mjs'
 import { clampDrawingRadius, defaultDrawingRadii, stepDrawingRadius } from './drawing-radius.mjs'
 import { attachBoardMinimap } from './board-minimap.mjs'
-import { defaultPlacement, kinds, titleOf } from './project.mjs'
+import { defaultPlacement } from './project.mjs'
 import { alignSelection, canvasHistoryControls, fitCamera, placeholderZoom, structureSelection, tierNames, viewBookmarkKey, zoomTier } from './workspace-view.mjs'
 import { noteLayout, palette } from './theme.mjs'
-import { directions, isHexColor, localPort, notePalette, portsOf } from './editor-model.mjs'
+import { isHexColor, localPort, notePalette, portsOf } from './editor-model.mjs'
 import { groupBounds } from './canvas-projection.mjs'
 import { clearEdgeLabel, detachSuggestionCopy, duplicateObjects, objectRemovalProblem, portEdges, removeObjects } from './editor-actions.mjs'
 import { requestPortRemoval } from './EditorControls.jsx'
@@ -27,13 +28,14 @@ import { mountMarkdownTools } from './CanvasMarkdownEditor.jsx'
 import { Experiment } from './Experiment.jsx'
 import { loadExperimentDefinition } from './experiment-runtime.mjs'
 import { experimentEvidenceDraft, experimentNodeDraft, isExperimentFileName } from './experiment-workflow.mjs'
-import { groupSelection, layoutModes, layoutSelection, objectDragType, readObjectDrag, ungroupSelection } from './research-actions.mjs'
-import { attentionLabels, useProjectAttention } from './project-attention.mjs'
-import { activityLabels } from './collaboration-activity.mjs'
+import { groupSelection, layoutSelection, objectDragType, readObjectDrag, ungroupSelection } from './research-actions.mjs'
+import { useProjectAttention } from './project-attention.mjs'
+
 import './research-workspace.css'
 import './board-tools.css'
+import { kinds, titleOf, directions, layoutModes, attentionLabels, activityLabels } from './ui-labels.mjs'
 
-const drawingTools = { ink: '手绘', path: '钢笔', eraser: '橡皮', bucket: '油漆桶', rect: '矩形', ellipse: '椭圆', text: '文字标注', frame: '区域框' }
+const drawingTools = { ink: uiText('手绘'), path: uiText('钢笔'), eraser: uiText('橡皮'), bucket: uiText('油漆桶'), rect: uiText('矩形'), ellipse: uiText('椭圆'), text: uiText('文字标注'), frame: uiText('区域框') }
 const drawingGlyph = key => key === 'ink' || !drawingTools[key] ? 'draw' : key
 const drawingShortcuts = { b: 'ink', p: 'path', e: 'eraser', g: 'bucket', v: 'select' }
 const shortcutForDrawing = tool => Object.entries(drawingShortcuts).find(([, value]) => value === tool)?.[0].toUpperCase()
@@ -72,8 +74,8 @@ function radiusShortcut(event) {
 function DrawingRadius({ tool, value, onChange, onExit }) {
   const [draft, setDraft] = useState(null)
   const cancel = useRef(false)
-  const label = `${drawingTools[tool]}半径`
-  const unit = tool === 'ink' ? '画布像素' : '屏幕像素'
+  const label = uiText`${drawingTools[tool]}半径`
+  const unit = tool === 'ink' ? uiText('画布像素') : uiText('屏幕像素')
   function finish(event) {
     const text = event.currentTarget.value.trim().replace(',', '.')
     if (!cancel.current && /^-?(?:\d+\.?\d*|\.\d+)$/.test(text)) {
@@ -82,8 +84,8 @@ function DrawingRadius({ tool, value, onChange, onExit }) {
     cancel.current = false
     setDraft(null)
   }
-  return <label className="drawing-radius" title={`${label} · ${unit} · [ / ] 调节`}>
-    <span>半径</span>
+  return <label className="drawing-radius" title={uiText`${label} · ${unit} · [ / ] 调节`}>
+    <span>{uiText("半径")}</span>
     <input type="text" inputMode="decimal" maxLength={8} aria-label={`${label}，${unit}`} value={draft ?? String(value)}
       onChange={event => setDraft(event.target.value)} onBlur={finish}
       onKeyDown={event => {
@@ -119,23 +121,23 @@ function DrawingColors({ preferences, onChange, sampling, onSample }) {
     dismiss()
     trigger.current?.focus({ preventScroll: true })
   }
-  return <div className="drawing-colors" role="group" aria-label="绘图色卡" ref={paletteRef} data-board-control
+  return <div className="drawing-colors" role="group" aria-label={uiText("绘图色卡")} ref={paletteRef} data-board-control
     onKeyDown={event => {
       if (!open || event.key !== 'Escape' || event.nativeEvent.isComposing) return
       event.preventDefault()
       event.stopPropagation()
       close()
     }}>
-    <SymbolAction name="eyedropper" size={18} label="取色" title="画布取色 · Alt 临时取色 · Shift + 点击取屏幕色"
+    <SymbolAction name="eyedropper" size={18} label={uiText("取色")} title={uiText("画布取色 · Alt 临时取色 · Shift + 点击取屏幕色")}
       pressed={Boolean(sampling)} onClick={event => { dismiss(); onSample({ screen: event.shiftKey }) }}/>
     {values.map(([name, value]) => <button key={value} type="button" className="drawing-color-choice"
-      aria-label={name ? `预设绘图色 ${name} ${value}` : `最近使用的绘图色 ${value}`}
+      aria-label={name ? uiText`预设绘图色 ${name} ${value}` : uiText`最近使用的绘图色 ${value}`}
       aria-pressed={color === value} title={name ? `${name} · ${value}` : value}
       onClick={() => { dismiss(); onChange(value, true) }}>
       <span style={{ '--drawing-color': value }}/>
     </button>)}
-    <button type="button" className="drawing-color-choice drawing-color-custom" aria-label={`自由调色，当前色 ${color}`}
-      ref={trigger} title={`自由调色 · ${color}`} aria-expanded={open} aria-controls={open ? panelId : undefined}
+    <button type="button" className="drawing-color-choice drawing-color-custom" aria-label={uiText`自由调色，当前色 ${color}`}
+      ref={trigger} title={uiText`自由调色 · ${color}`} aria-expanded={open} aria-controls={open ? panelId : undefined}
       onClick={() => open ? dismiss() : setOpen(true)}><span style={{ '--drawing-color': color }}/></button>
     {open && <ColorPicker id={panelId} initialColor={color} onClose={close} onChange={value => {
       latestCustomColor.current = value
@@ -174,11 +176,11 @@ function noteEditor(options) {
   const input = options.container.querySelector('textarea')
   const edge = options.node.id.startsWith('__edge-label:')
   const markdown = !edge && options.node.type === noteType && options.node.data?.format === 'markdown'
-  input.setAttribute('aria-label', edge ? '连接名称' : options.node.type === 'text' ? '文字标注' : '便签标题与正文')
+  input.setAttribute('aria-label', edge ? uiText('连接名称') : options.node.type === 'text' ? uiText('文字标注') : uiText('便签标题与正文'))
   input.parentElement.classList.add('canvas-editor')
   input.maxLength = edge ? 500 : 20000
-  input.placeholder = edge ? '连接名称' : options.node.type === 'text' ? '文字标注'
-    : markdown ? '第一行写标题，换行写 Markdown 正文…' : '第一行写标题，换行写正文…'
+  input.placeholder = edge ? uiText('连接名称') : options.node.type === 'text' ? uiText('文字标注')
+    : markdown ? uiText('第一行写标题，换行写 Markdown 正文…') : uiText('第一行写标题，换行写正文…')
   const host = options.container.closest('[tabindex="0"]')
   const wrap = input.parentElement
   if(edge)wrap.classList.add('edge-label-editor')
@@ -235,7 +237,7 @@ function noteEditor(options) {
 function PortHandle({ port, nodeId, style, lod = false }) {
   return <span className={'port'+(lod?' lod-port world-anchor':'')} data-port={port.direction}
     data-port-id={port.id} data-port-node={nodeId} data-port-side={port.side}
-    title={(port.name ? port.name+' · ' : '')+directions[port.direction]+' · 拖动连接，右键管理'} style={style}>
+    title={(port.name ? port.name+' · ' : '')+directions[port.direction]+uiText(' · 拖动连接，右键管理')} style={style}>
     {port.name && <span className="port-name">{port.name}</span>}
   </span>
 }
@@ -278,8 +280,10 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
   },[store,properties])
   const body = useRef(null)
   const heading = useRef(null)
+  const footer = useRef(null)
   const previousHeight = useRef(null)
   const [overflow, setOverflow] = useState(false)
+  const [footerWidth, setFooterWidth] = useState(0)
   const [titleHeight,setTitleHeight]=useState(noteLayout.titleLine)
   const folded = node && noteIsFolded(node)
   const experiment = node?.data.experiment
@@ -289,15 +293,24 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
     const measure = () => {
       if (heading.current) setTitleHeight(heading.current.offsetHeight)
       setOverflow(region.scrollHeight > region.clientHeight + 1)
+      if (footer.current) {
+        const children = [...footer.current.children]
+        const gap = Number.parseFloat(getComputedStyle(footer.current).columnGap) || 0
+        setFooterWidth(children.reduce((width, child) => width +
+          (child.classList.contains('note-tags') ? Math.min(child.scrollWidth, 48) :
+            Math.max(child.scrollWidth, child.offsetWidth)), 0) + Math.max(0, children.length - 1) * gap)
+      }
     }
     measure()
-    if (!experiment || folded || typeof ResizeObserver !== 'function') return
+    if (typeof ResizeObserver !== 'function') return
     const observer = new ResizeObserver(measure)
     observer.observe(region)
+    if (heading.current) observer.observe(heading.current)
+    if (footer.current) for (const child of footer.current.children) observer.observe(child)
     // Worker results can resize the content while the scrollable body stays fixed.
     if (region.firstElementChild) observer.observe(region.firstElementChild)
     return () => observer.disconnect()
-  }, [node?.content, node?.data, node?.w, node?.h, tier, titleHeight, folded, experiment])
+  }, [node?.content, node?.data, node?.w, node?.h, tier, titleHeight, folded, experiment, childrenCount])
   if (!node) return null
   const text = node.content ?? ''
   const suggestion = node.data.kind === 'suggestion'
@@ -315,8 +328,11 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
   const media = node.data.media ?? []
   const description = lines.slice(1).join('\n')
   const { top, bottom, metaLine, bodyLine, footLine, gap } = noteFrameLayout(node)
-  const bodyRoom = node.h - top - bottom - metaLine - titleHeight - footLine - gap * 3
+  const hasExpandableContent = Boolean(description || media.length || experiment)
+  const outsideFooter = noteFooterOutside(node, titleHeight, footerWidth, hasExpandableContent && !folded)
+  const bodyRoom = node.h - top - bottom - metaLine - titleHeight - gap * 2 - (outsideFooter ? 0 : footLine + gap)
   const bodyHeight = Math.max(0, Math.floor(bodyRoom / bodyLine) * bodyLine)
+  const showExpand = hasExpandableContent && (overflow || node.data.stable || (previousHeight.current !== null && node.h > previousHeight.current))
   function expand() {
     const p = body.current
     if (compact || overflow) {
@@ -355,24 +371,24 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
     <div className="note-surface-content">
     <header className="note-meta">
       <div className="note-type"><button ref={propertyTrigger} className="note-kind card-control" type="button"
-        aria-label={suggestion ? '查看管理建议' : '便签属性 · ' + kinds[node.data.kind]} aria-expanded={suggestion ? undefined : properties}
+        aria-label={suggestion ? uiText('查看管理建议') : uiText('便签属性 · ') + kinds[node.data.kind]} aria-expanded={suggestion ? undefined : properties}
         onClick={() => suggestion ? onInspect(id) : setProperties(!properties)}>
         <i className="kind-symbol" aria-hidden="true"/>{kinds[node.data.kind]}</button>
         {attention ? <button className="card-control note-review stable-label" type="button"
-          style={{ '--note-review-ink': noteAttentionColor }} title={attentionLabels[attention] + ' · 查看项目语义'}
+          style={{ '--note-review-ink': noteAttentionColor }} title={attentionLabels[attention] + uiText(' · 查看项目语义')}
           onClick={() => onInspect(id)}>{attentionLabels[attention]}</button>
-          : node.data.stable && <span className="stable-label">· 已稳定</span>}</div>
+          : node.data.stable && <span className="stable-label">{uiText("· 已稳定")}</span>}</div>
       <div className="note-actions">
         <button className="card-control node-icon" type="button" draggable data-object-drag-source
-          aria-label="拖动对象到其他空间" title="拖到项目树、其他节点或面包屑移动到空间"
+          aria-label={uiText("拖动对象到其他空间")} title={uiText("拖到项目树、其他节点或面包屑移动到空间")}
           onDragStart={event=>{
             const ids=(selected?store.getSelection():[id]).filter(value=>store.getNode(value))
             event.dataTransfer.setData(objectDragType,JSON.stringify({projectId,ids}))
             event.dataTransfer.effectAllowed='move'
           }} onClick={()=>onInspect(id)}><Glyph name="pan" size={14}/></button>
-        {!suggestion && <button className="card-control node-icon" type="button" title="编辑" aria-label="编辑节点" onClick={edit}>
+        {!suggestion && <button className="card-control node-icon" type="button" title={uiText("编辑")} aria-label={uiText("编辑节点")} onClick={edit}>
           <Glyph name="edit" size={15}/></button>}
-        <button className="card-control node-icon" type="button" title="节点操作" aria-label="节点操作"
+        <button className="card-control node-icon" type="button" title={uiText("节点操作")} aria-label={uiText("节点操作")}
           onClick={e=>onMenu(e,id)}><Glyph name="more" size={15}/></button>
       </div>
     </header>
@@ -381,20 +397,21 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
       {!folded && experiment ? <Experiment definition={experiment} onSaveEvidence={saveEvidence}/>
         : <ResearchContent text={description} format={node.data.format ?? 'plain'} media={media} sources={node.data.sources} preview/>}
     </div>
-    <div className="note-foot">
+    <div className="note-foot" ref={footer} data-outside={outsideFooter}>
       {childrenCount>0 ? <button className="card-control space-action" data-populated="true"
-        onClick={() => open(id)}><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/></svg>{childrenCount} 个子节点 <span aria-hidden="true">↗</span></button>
-        : node.data.sourceId ? <button className="card-control" title="查看原对象与复用位置" onClick={()=>onInspect(id)}>共享对象 ↗</button>
+        onClick={() => open(id)}><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/></svg>{childrenCount}{uiText(" 个子节点 ")}<span aria-hidden="true">↗</span></button>
+        : node.data.sourceId ? <button className="card-control" title={uiText("查看原对象与复用位置")} onClick={()=>onInspect(id)}>{uiText("共享对象 ↗")}</button>
         : tags.length ? <div className="note-tags" title={tags.join(' · ')}>{tags.map(tag=><span key={tag}>#{tag}</span>)}</div>
-        : <span className="note-port-count" title="入口与出口数量">{ports.length ? <><i aria-hidden="true"/>{ports.filter(p=>p.direction==='in').length}<span aria-hidden="true">/</span>{ports.filter(p=>p.direction==='out').length}</> : '无端口'}</span>}
-      {(description || media.length > 0 || experiment) && (overflow || node.data.stable || (previousHeight.current !== null && node.h > previousHeight.current)) && <button className="card-control more-text" onClick={expand}>{compact || overflow ? '展开' : '收起'}</button>}
+        : <span className="note-port-count" title={uiText("入口与出口数量")}>{ports.length ? <><i aria-hidden="true"/>{ports.filter(p=>p.direction==='in').length}<span aria-hidden="true">/</span>{ports.filter(p=>p.direction==='out').length}</> : uiText('无端口')}</span>}
+      {hasExpandableContent && <button className="card-control more-text" data-available={Boolean(showExpand)}
+        disabled={!showExpand} aria-hidden={!showExpand || undefined} onClick={expand}>{compact || overflow ? uiText('展开') : uiText('收起')}</button>}
     </div>
     {properties && !suggestion && <div ref={propertyArea} className="note-properties">
-      <Choice aria-label="节点类型" value={node.data.kind} onValueChange={editProperties}>
+      <Choice aria-label={uiText("节点类型")} value={node.data.kind} onValueChange={editProperties}>
         {Object.entries(kinds).filter(([key]) => key !== 'suggestion').map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Choice>
       <button className="card-control" onClick={() => editProperties(undefined, !node.data.stable)}>
-        {node.data.stable ? '取消稳定' : '标为稳定'}</button>
-      <button className="card-control" onClick={() => {setProperties(false);onInspect(id)}}>更多</button>
+        {node.data.stable ? uiText('取消稳定') : uiText('标为稳定')}</button>
+      <button className="card-control" onClick={() => {setProperties(false);onInspect(id)}}>{uiText("更多")}</button>
     </div>}
     </div>
     {ports.map(port => {
@@ -421,10 +438,12 @@ function SelectionOverlay({ store, id, level }) {
 
 function SpaceMarkers({ nodes }) {
   const mode = useInteractionMode()
+  const camera = useCamera()
   if (mode === 'dragging' || mode === 'resizing') return null
   return nodes.map(({ node, count }) => {
     const point = nodeLocalToWorld({ x: node.w, y: node.h }, node)
-    return <span key={node.id} className="space-marker world-anchor" aria-hidden="true"
+    const outside = node.w * camera.z < (String(count).length + 3) * 6 + 10 || node.h * camera.z < 26
+    return <span key={node.id} className="space-marker world-anchor" data-outside={outside} aria-hidden="true"
       style={worldAnchor(point)}>↳ {count}</span>
   })
 }
@@ -432,12 +451,12 @@ function SpaceMarkers({ nodes }) {
 function ZoomControls({ changeZoom, fit }) {
   const camera = useCamera()
   const editing = useInteractionMode() === 'editing'
-  return <div className="zoom-controls" aria-label="视口缩放"
+  return <div className="zoom-controls" aria-label={uiText("视口缩放")}
     onPointerDown={event => { if (editing) event.preventDefault() }}>
-    <SymbolAction name="minus" label="缩小" disabled={editing} onClick={() => changeZoom(.8)}/>
-    <span className="zoom-level" title={'当前缩放 · '+tierNames[zoomTier(camera.z)]+'视图'}>{Math.round(camera.z*100)}%</span>
-    <SymbolAction name="plus" label="放大" disabled={editing} onClick={() => changeZoom(1.25)}/>
-    <SymbolAction name="fit" label="适应画布" disabled={editing} onClick={() => fit()}/>
+    <SymbolAction name="minus" label={uiText("缩小")} disabled={editing} onClick={() => changeZoom(.8)}/>
+    <span className="zoom-level" title={uiText('当前缩放 · ')+tierNames[zoomTier(camera.z)]+uiText('视图')}>{Math.round(camera.z*100)}%</span>
+    <SymbolAction name="plus" label={uiText("放大")} disabled={editing} onClick={() => changeZoom(1.25)}/>
+    <SymbolAction name="fit" label={uiText("适应画布")} disabled={editing} onClick={() => fit()}/>
   </div>
 }
 
@@ -448,8 +467,8 @@ function BoardOverview({ store, viewport }) {
     if (host) return attachBoardMinimap(canvas.current, host, store, accent)
   }, [store, viewport])
   return <div className="board-overview" data-board-control>
-    <canvas ref={canvas} aria-label="小地图"/>
-    <span className="board-overview-limit">对象过多，无法预览</span>
+    <canvas ref={canvas} aria-label={uiText("小地图")}/>
+    <span className="board-overview-limit">{uiText("对象过多，无法预览")}</span>
   </div>
 }
 
@@ -462,11 +481,11 @@ function GroupMarkers({ view, liveNodes, onToggle }) {
     if (!bounds) return null
     return <section key={group.id} className="canvas-group world-anchor" data-collapsed={Boolean(group.collapsed)}
       style={{ ...worldAnchor({ x: bounds.left, y: bounds.top }), width: bounds.right - bounds.left,
-        height: bounds.bottom - bounds.top }} aria-label={group.name || '编组'}>
+        height: bounds.bottom - bounds.top }} aria-label={group.name || uiText('编组')}>
       <div className="canvas-group-title" data-board-control>
         <button type="button" disabled={group.collapsed} onClick={()=>store.setSelection(members.map(member=>member.id))}>
-          {group.name || '编组'} · {members.length}</button>
-        <button type="button" aria-label={group.collapsed ? '展开编组' : '折叠编组'}
+          {group.name || uiText('编组')} · {members.length}</button>
+        <button type="button" aria-label={group.collapsed ? uiText('展开编组') : uiText('折叠编组')}
           onClick={()=>onToggle({ id: group.id, scope, collapsed: !group.collapsed })}>{group.collapsed ? '▸' : '▾'}</button>
       </div>
     </section>
@@ -533,7 +552,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     if (!previous || next !== presentationLevel(previous)) return () => setLevel(next)
   }, [])
   const createDrawing = useCallback((type, position, color) => {
-    const id = addBoardObject(store, position, { drawing: { type }, ports: [], color }, type === 'frame' ? '区域' : '')
+    const id = addBoardObject(store, position, { drawing: { type }, ports: [], color }, type === 'frame' ? uiText('区域') : '')
     store.setSelection([id])
     if (type === 'text') store.beginEdit(id)
   }, [store])
@@ -563,7 +582,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
   const drawingColorUsed = useCallback(color => rememberDrawingColor(color, true), [rememberDrawingColor])
   const receiveSample = useCallback((color, manual) => {
     if (!isHexColor(color)) {
-      removal.current.onNotice('无法读取这里的颜色，请试试画布上的其他位置。')
+      removal.current.onNotice(uiText('无法读取这里的颜色，请试试画布上的其他位置。'))
       return
     }
     rememberDrawingColor(color, true)
@@ -726,7 +745,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
         store.setSelection(ids)
       }
       if (failures.length) onNotice(failures[0])
-      else if (files.length > 16) onNotice('一次最多导入 16 个文件。')
+      else if (files.length > 16) onNotice(uiText('一次最多导入 16 个文件。'))
     } finally {
       pending.delete(controller)
     }
@@ -814,9 +833,9 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
   function saveBookmark() {
     const camera = store.getCamera()
     try { localStorage.setItem(bookmarkKey, JSON.stringify(camera)) }
-    catch { onNotice('无法保存当前空间视角。'); return }
+    catch { onNotice(uiText('无法保存当前空间视角。')); return }
     setBookmark(camera)
-    onNotice('已保存当前空间视角。')
+    onNotice(uiText('已保存当前空间视角。'))
   }
 
   function showBookmarkMenu(event) {
@@ -843,11 +862,11 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
 
   function removeBookmark() {
     try { localStorage.removeItem(bookmarkKey) }
-    catch { onNotice('无法删除当前空间的视角书签。'); return }
+    catch { onNotice(uiText('无法删除当前空间的视角书签。')); return }
     setBookmark(null)
     setMenu(null)
     bookmarkSave.current?.focus({ preventScroll: true })
-    onNotice('已删除当前空间的视角书签。')
+    onNotice(uiText('已删除当前空间的视角书签。'))
   }
 
   function editOrInspect(id) {
@@ -893,7 +912,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     host?.focus({ preventScroll: true })
     function useCanvasPicker() {
       setEyedropper('local')
-      onNotice('点画布取色，或按 Enter 取画布中央的颜色。按 Esc 退出。')
+      onNotice(uiText('点画布取色，或按 Enter 取画布中央的颜色。按 Esc 退出。'))
     }
     if (!screen || typeof globalThis.EyeDropper !== 'function') { useCanvasPicker(); return }
     const request = new AbortController()
@@ -1024,7 +1043,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     if (textTarget(event.target) || !selected.some(id => childCounts.has(id) || reusableCounts.has(id))) return
     event.preventDefault()
     event.stopPropagation()
-    onNotice('请先处理选中对象的子空间或复用位置。')
+    onNotice(uiText('请先处理选中对象的子空间或复用位置。'))
   }
   function guardPaste(event) {
     const data = event.clipboardData
@@ -1057,7 +1076,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     event.preventDefault()
     event.stopPropagation()
     if (compatible) void paste(store, { ...clip, nodes })
-    else onNotice('剪贴板里的画布对象不符合工作台的便签或连接格式。')
+    else onNotice(uiText('剪贴板里的画布对象不符合工作台的便签或连接格式。'))
   }
   return <main className="board" data-space-transition={arrival}>
     <div className="viewport" ref={viewport} data-hand={hand || pan} data-tier={tier} data-tool={tool} data-drawing={drawing ? tool : undefined}
@@ -1078,6 +1097,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
       onDrop={dropContent}
       onContextMenu={contextMenu}>
       <Canvas tool={hand ? 'pan' : drawing ? 'draw' : tool} background={canvasBackground} selectionColor={accent} onPresent={onPresent}
+        maxDpr={3}
         editorAdapter={noteEditor}
         onDoubleClick={({ world: point, native }) => {
           if (!hand && tool==='select' && !native.target.closest('button, input, textarea, details, [data-board-control]') && !hitTestAny(store, point, store.getCamera().z)) add(point)
@@ -1093,7 +1113,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
           const active = new Set(peer.activity?.ids)
           return [...new Set([...active, ...peer.selection])].filter(id => store.getNode(id)).slice(0, 8).map(id => {
             const bounds = nodeAABB(store.getNode(id))
-            const name = peer.name || {gpt:'ChatGPT',codex:'Codex',agent:'AI',user:'研究者'}[peer.actor]
+            const name = peer.name || {gpt:'ChatGPT',codex:'Codex',agent:'AI',user:uiText('研究者')}[peer.actor]
             const label = active.has(id) && activityLabels[peer.activity.kind]
             const className = `peer-focus world-anchor${label ? ' peer-active' : ''}`
             return <span key={peer.id+':'+id} className={className} style={worldAnchor({x:bounds.x,y:bounds.y-17})}>
@@ -1102,65 +1122,64 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
         })}
       </Canvas>
       {menu && <div ref={menuRef} className="canvas-context-menu" role="menu" id={bookmarkMenu ? bookmarkMenuId : undefined}
-        aria-label={bookmarkMenu ? '视角书签' : '画布操作'} style={{width:bookmarkMenu?148:undefined}}
+        aria-label={bookmarkMenu ? uiText('视角书签') : uiText('画布操作')} style={{width:bookmarkMenu?148:undefined}}
         onKeyDown={bookmarkMenu ? bookmarkMenuKeys : undefined}
         onContextMenu={bookmarkMenu ? event => event.preventDefault() : undefined}
         onBlur={bookmarkMenu ? event => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenu(null)
         } : undefined}>
-        {bookmarkMenu ? <button type="button" role="menuitem" className="danger" onClick={removeBookmark}>删除视角书签</button>
+        {bookmarkMenu ? <button type="button" role="menuitem" className="danger" onClick={removeBookmark}>{uiText("删除视角书签")}</button>
         : menuPort ? <>
           <div className="menu-caption">{menuPort.name||directions[menuPort.direction]}</div>
-          <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id,{section:'ports',portId:menuPort.id}))}>管理端口</button>
-          <button role="menuitem" className="danger" onClick={()=>runPortMenu(()=>requestPortRemoval(view.world,menu.id,menuPort,editNodePort))}>
-            删除端口 {menuConnections>0&&<small>{menuConnections} 条连接</small>}</button>
+          <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id,{section:'ports',portId:menuPort.id}))}>{uiText("管理端口")}</button>
+          <button role="menuitem" className="danger" onClick={()=>runPortMenu(()=>requestPortRemoval(view.world,menu.id,menuPort,editNodePort))}>{uiText("删除端口 ")}{menuConnections>0&&<small>{menuConnections}{uiText(" 条连接")}</small>}</button>
         </> : menuNode ? <>
           <div className="menu-caption">{titleOf({text:menuNode.content,drawing:menuNode.data.drawing})}</div>
           <button role="menuitem" onClick={()=>runMenu(()=>editOrInspect(menu.id))}>
-            {menuNode.data.kind === 'suggestion' ? '查看管理建议' : '编辑内容'} <small>Enter</small></button>
-          <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id))}>属性与颜色</button>
+            {menuNode.data.kind === 'suggestion' ? uiText('查看管理建议') : uiText('编辑内容')} <small>Enter</small></button>
+          <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id))}>{uiText("属性与颜色")}</button>
           {!menuNode.data.drawing&&<>
-            <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id,{section:'ports'}))}>管理端口</button>
+            <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id,{section:'ports'}))}>{uiText("管理端口")}</button>
             <button role="menuitem" disabled={portsOf(menuNode).length>=64}
-              onClick={()=>runPortMenu(()=>editNodePort(menu.id,{type:'add',direction:'in'}))}>添加入口</button>
+              onClick={()=>runPortMenu(()=>editNodePort(menu.id,{type:'add',direction:'in'}))}>{uiText("添加入口")}</button>
             <button role="menuitem" disabled={portsOf(menuNode).length>=64}
-              onClick={()=>runPortMenu(()=>editNodePort(menu.id,{type:'add',direction:'out'}))}>添加出口</button>
+              onClick={()=>runPortMenu(()=>editNodePort(menu.id,{type:'add',direction:'out'}))}>{uiText("添加出口")}</button>
           </>}
           <div className="menu-divider"/>
           <button role="menuitem" onClick={()=>runMenu(()=>duplicateObjects(store))}>
-            {menuNode.data.kind === 'suggestion' ? '复制为笔记' : '复制副本'} <small>Ctrl+D</small></button>
+            {menuNode.data.kind === 'suggestion' ? uiText('复制为笔记') : uiText('复制副本')} <small>Ctrl+D</small></button>
           {selected.filter(id=>store.getNode(id)).length>1 && <>
-            <button role="menuitem" onClick={()=>runMenu(()=>alignSelection(store,'left'))}>左对齐</button>
-            <button role="menuitem" onClick={()=>runMenu(()=>alignSelection(store,'top'))}>顶部对齐</button>
+            <button role="menuitem" onClick={()=>runMenu(()=>alignSelection(store,'left'))}>{uiText("左对齐")}</button>
+            <button role="menuitem" onClick={()=>runMenu(()=>alignSelection(store,'top'))}>{uiText("顶部对齐")}</button>
             {Object.entries(layoutModes).map(([mode,label])=><button role="menuitem" key={mode}
               onClick={()=>runMenu(()=>layoutSelection(store,mode))}>{label}</button>)}
-            <button role="menuitem" onClick={()=>runMenu(()=>groupSelection(store))}>编组</button>
+            <button role="menuitem" onClick={()=>runMenu(()=>groupSelection(store))}>{uiText("编组")}</button>
             {selected.filter(id=>store.getNode(id)).length>2 && <>
-              <button role="menuitem" onClick={()=>runMenu(()=>alignSelection(store,'distribute-x'))}>水平等距</button>
-              <button role="menuitem" onClick={()=>runMenu(()=>alignSelection(store,'distribute-y'))}>垂直等距</button>
+              <button role="menuitem" onClick={()=>runMenu(()=>alignSelection(store,'distribute-x'))}>{uiText("水平等距")}</button>
+              <button role="menuitem" onClick={()=>runMenu(()=>alignSelection(store,'distribute-y'))}>{uiText("垂直等距")}</button>
             </>}
           </>}
-          {menuNode.groups.length>0&&<button role="menuitem" onClick={()=>runMenu(()=>ungroupSelection(store))}>解组</button>}
-          <button role="menuitem" onClick={()=>runMenu(()=>attach(store.getSelection().filter(id=>store.getNode(id))))}>引用到讨论</button>
-          {!menuNode.data.drawing&&<button role="menuitem" onClick={()=>runMenu(()=>openSpace(menuNode.data.sourceId??menu.id))}>进入子空间</button>}
-          <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id))}>移动或复用对象</button>
-          {menuNode.data.kind!=='note' && menuNode.data.kind!=='suggestion' && <button role="menuitem" onClick={()=>runMenu(()=>structureSelection(store,'note',undefined,[menu.id]))}>取消分类</button>}
-          <button role="menuitem" className="danger" onClick={()=>runMenu(()=>remove())}>删除所选 <small>Del</small></button>
+          {menuNode.groups.length>0&&<button role="menuitem" onClick={()=>runMenu(()=>ungroupSelection(store))}>{uiText("解组")}</button>}
+          <button role="menuitem" onClick={()=>runMenu(()=>attach(store.getSelection().filter(id=>store.getNode(id))))}>{uiText("引用到讨论")}</button>
+          {!menuNode.data.drawing&&<button role="menuitem" onClick={()=>runMenu(()=>openSpace(menuNode.data.sourceId??menu.id))}>{uiText("进入子空间")}</button>}
+          <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id))}>{uiText("移动或复用对象")}</button>
+          {menuNode.data.kind!=='note' && menuNode.data.kind!=='suggestion' && <button role="menuitem" onClick={()=>runMenu(()=>structureSelection(store,'note',undefined,[menu.id]))}>{uiText("取消分类")}</button>}
+          <button role="menuitem" className="danger" onClick={()=>runMenu(()=>remove())}>{uiText("删除所选 ")}<small>Del</small></button>
         </> : menuEdge ? <>
-          <button role="menuitem" onClick={()=>runMenu(()=>store.beginEdit(menu.id))}>编辑标签</button>
-          <button role="menuitem" disabled={!menuEdge.content} onClick={()=>runMenu(()=>clearEdgeLabel(store,menu.id))}>清除标签</button>
-          <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id))}>连接属性</button>
-          <button role="menuitem" className="danger" onClick={()=>runMenu(()=>remove([menu.id]))}>删除连接 <small>Del</small></button>
+          <button role="menuitem" onClick={()=>runMenu(()=>store.beginEdit(menu.id))}>{uiText("编辑标签")}</button>
+          <button role="menuitem" disabled={!menuEdge.content} onClick={()=>runMenu(()=>clearEdgeLabel(store,menu.id))}>{uiText("清除标签")}</button>
+          <button role="menuitem" onClick={()=>runMenu(()=>onInspect(menu.id))}>{uiText("连接属性")}</button>
+          <button role="menuitem" className="danger" onClick={()=>runMenu(()=>remove([menu.id]))}>{uiText("删除连接 ")}<small>Del</small></button>
         </> : <>
-          <button role="menuitem" onClick={()=>runMenu(()=>add(menu.point))}>新建笔记</button>
-          <button role="menuitem" onClick={()=>runMenu(()=>addExperiment(menu.point))}>新建实验</button>
+          <button role="menuitem" onClick={()=>runMenu(()=>add(menu.point))}>{uiText("新建笔记")}</button>
+          <button role="menuitem" onClick={()=>runMenu(()=>addExperiment(menu.point))}>{uiText("新建实验")}</button>
           <button role="menuitem" onClick={()=>runMenu(()=>{
             experimentImportPoint.current = menu.point
             experimentPicker.current?.click()
-          })}>导入实验定义</button>
-          <button role="menuitem" onClick={()=>runMenu(()=>mediaPicker.current?.click())}>导入附件</button>
-          <button role="menuitem" onClick={()=>runMenu(()=>fit())}>适应画布</button>
-          <button role="menuitem" onClick={()=>runMenu(()=>store.setSelection([...store.getAllNodes(),...store.getAllEdges()].map(o=>o.id)))}>全选 <small>Ctrl+A</small></button>
+          })}>{uiText("导入实验定义")}</button>
+          <button role="menuitem" onClick={()=>runMenu(()=>mediaPicker.current?.click())}>{uiText("导入附件")}</button>
+          <button role="menuitem" onClick={()=>runMenu(()=>fit())}>{uiText("适应画布")}</button>
+          <button role="menuitem" onClick={()=>runMenu(()=>store.setSelection([...store.getAllNodes(),...store.getAllEdges()].map(o=>o.id)))}>{uiText("全选 ")}<small>Ctrl+A</small></button>
         </>}
       </div>}
       <input ref={mediaPicker} type="file" hidden multiple onChange={event=>{
@@ -1173,7 +1192,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
       }}/>
       {map&&<BoardOverview store={store} viewport={viewport}/>}
       {!liveNodes.length && <div className="empty-board">
-        <h2>这个空间还是空的</h2><p>双击画布，或用下方工具新建便签。</p>
+        <h2>{uiText("这个空间还是空的")}</h2><p>{uiText("双击画布，或用下方工具新建便签。")}</p>
       </div>}
       <PenPath enabled={tool === 'path'} active={tool === 'path' && !hand && !eyedropper && !temporaryEyedropper}
         store={store} color={drawingColors.color} width={2} onUseColor={drawingColorUsed} onNotice={onNotice}/>
@@ -1181,37 +1200,37 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
       {canSizeDrawing && <div className="drawing-options" data-board-control>
         <DrawingRadius key={tool} tool={tool} value={drawingColors.radii[tool]} onChange={setDrawingRadius}
           onExit={() => viewport.current?.querySelector('[data-canvas-host]')?.focus({ preventScroll: true })}/>
-        {tool === 'ink' && <div className="drawing-stabilizer"><span>防抖</span>
-          <Choice value={drawingColors.stabilizer} onValueChange={setStabilizer} aria-label="笔刷防抖">
-            {stabilizerLevels.map(level => <option key={level} value={level}>{level === '0' ? '关' : level}</option>)}
-            <optgroup label="强稳定">{strongStabilizerLevels.map(level => <option key={level} value={level}>{level}</option>)}</optgroup>
+        {tool === 'ink' && <div className="drawing-stabilizer"><span>{uiText("防抖")}</span>
+          <Choice value={drawingColors.stabilizer} onValueChange={setStabilizer} aria-label={uiText("笔刷防抖")}>
+            {stabilizerLevels.map(level => <option key={level} value={level}>{level === '0' ? uiText('关') : level}</option>)}
+            <optgroup label={uiText("强稳定")}>{strongStabilizerLevels.map(level => <option key={level} value={level}>{level}</option>)}</optgroup>
           </Choice>
         </div>}
       </div>}
       <div className="board-bottom"><div className="tool-row">
-          <div className="toolbar" role="group" aria-label="画布工具">
+          <div className="toolbar" role="group" aria-label={uiText("画布工具")}>
             <div className="tool-group">
-              <SymbolAction name="note" label="新建便签" onClick={()=>add()}/>
-              <SymbolAction name="media" label="导入附件" onClick={()=>mediaPicker.current?.click()}/>
-              <SymbolAction name="experiment" label="新建实验" data-pane-trigger="experiment" aria-controls="workspace-context"
+              <SymbolAction name="note" label={uiText("新建便签")} onClick={()=>add()}/>
+              <SymbolAction name="media" label={uiText("导入附件")} onClick={()=>mediaPicker.current?.click()}/>
+              <SymbolAction name="experiment" label={uiText("新建实验")} data-pane-trigger="experiment" aria-controls="workspace-context"
                 onClick={()=>addExperiment()}/>
             </div>
             <div className="tool-group">
-              <SymbolAction name="select" label="选择工具" title="选择工具 · V" aria-keyshortcuts="V"
+              <SymbolAction name="select" label={uiText("选择工具")} title={uiText("选择工具 · V")} aria-keyshortcuts="V"
                 pressed={tool==='select'} onClick={()=>activateTool('select')}/>
-              <SymbolAction name="pan" label="平移工具" title="平移 · 空格拖动" pressed={pan} onClick={()=>activateTool('pan')}/>
+              <SymbolAction name="pan" label={uiText("平移工具")} title={uiText("平移 · 空格拖动")} pressed={pan} onClick={()=>activateTool('pan')}/>
               <div className="draw-tools" ref={drawn} onKeyDown={event => { if (!event.target.closest('.drawing-colors')) drawingKeys(event) }}
                 onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setDrawMenu(null) }}>
                 <SymbolAction name={drawingGlyph(lastDrawingTool)} label={drawingTools[lastDrawingTool]}
-                  title={`${drawingTools[lastDrawingTool]}${drawingShortcut ? ` · ${drawingShortcut}` : ''} · 右键切换`}
+                  title={uiText`${drawingTools[lastDrawingTool]}${drawingShortcut ? ` · ${drawingShortcut}` : ''} · 右键切换`}
                   aria-keyshortcuts={drawingShortcut ? `${drawingShortcut} Shift+F10` : 'Shift+F10'}
                   pressed={drawing} onContextMenu={drawingContextMenu} onClick={()=>activateTool(lastDrawingTool)}/>
-                <SymbolAction name="chevron-down" size={13} className="draw-tool-disclosure" label="切换绘图工具"
+                <SymbolAction name="chevron-down" size={13} className="draw-tool-disclosure" label={uiText("切换绘图工具")}
                   expanded={Boolean(drawMenu)} aria-haspopup="menu" aria-controls={drawMenu ? drawMenuId : undefined}
                   onClick={event=>setDrawMenu(drawMenu ? null : event.currentTarget)}/>
                 {!drawMenu && (canChooseColor || eyedropper === 'local') && <DrawingColors preferences={drawingColors}
                   onChange={rememberDrawingColor} sampling={eyedropper || temporaryEyedropper} onSample={beginEyedropper}/>}
-                {drawMenu&&<div className="canvas-context-menu drawing-menu" id={drawMenuId} ref={drawList} role="menu" aria-label="绘图工具">
+                {drawMenu&&<div className="canvas-context-menu drawing-menu" id={drawMenuId} ref={drawList} role="menu" aria-label={uiText("绘图工具")}>
                   {Object.entries(drawingTools).map(([key,label])=><button type="button" key={key} role="menuitemradio"
                     aria-checked={lastDrawingTool === key} aria-keyshortcuts={shortcutForDrawing(key)}
                     tabIndex={-1} onClick={()=>activateTool(key)}>
@@ -1222,30 +1241,30 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
               </div>
             </div>
             <div className="tool-group">
-              <SymbolAction name="undo" label="撤销" title="撤销 · Ctrl+Z" disabled={!canUndo} onClick={()=>traverseHistory('undo')}/>
-              <SymbolAction name="redo" label="重做" title="重做 · Ctrl+Shift+Z" disabled={!canRedo} onClick={()=>traverseHistory('redo')}/>
-              <SymbolAction name="trash" label="删除所选" title="删除所选 · Delete" className="delete-tool" disabled={!selected.length} onClick={()=>remove()}/>
+              <SymbolAction name="undo" label={uiText("撤销")} title={uiText("撤销 · Ctrl+Z")} disabled={!canUndo} onClick={()=>traverseHistory('undo')}/>
+              <SymbolAction name="redo" label={uiText("重做")} title={uiText("重做 · Ctrl+Shift+Z")} disabled={!canRedo} onClick={()=>traverseHistory('redo')}/>
+              <SymbolAction name="trash" label={uiText("删除所选")} title={uiText("删除所选 · Delete")} className="delete-tool" disabled={!selected.length} onClick={()=>remove()}/>
             </div>
           </div>
-          <div className="view-tools" role="group" aria-label="视角">
-            <SymbolAction name="map" label="小地图" pressed={map} onClick={()=>setMap(!map)}/>
-            <SymbolAction name="bookmark" ref={bookmarkSave} label="保存视角书签" aria-haspopup={bookmark ? 'menu' : undefined}
-              title={bookmark ? '保存视角书签 · 右键管理' : '保存视角书签'}
+          <div className="view-tools" role="group" aria-label={uiText("视角")}>
+            <SymbolAction name="map" label={uiText("小地图")} pressed={map} onClick={()=>setMap(!map)}/>
+            <SymbolAction name="bookmark" ref={bookmarkSave} label={uiText("保存视角书签")} aria-haspopup={bookmark ? 'menu' : undefined}
+              title={bookmark ? uiText('保存视角书签 · 右键管理') : uiText('保存视角书签')}
               expanded={bookmark ? bookmarkMenu === bookmarkSave.current : undefined}
               aria-controls={bookmarkMenu === bookmarkSave.current ? bookmarkMenuId : undefined}
               aria-keyshortcuts={bookmark ? 'Shift+F10' : undefined}
               onContextMenu={showBookmarkMenu} onKeyDown={bookmarkTriggerKeys} onClick={saveBookmark}/>
-            {bookmark&&<SymbolAction name="locate" label="定位到视角书签" aria-haspopup="menu"
-              title="定位到视角书签 · 右键管理" expanded={Boolean(bookmarkMenu && bookmarkMenu !== bookmarkSave.current)}
+            {bookmark&&<SymbolAction name="locate" label={uiText("定位到视角书签")} aria-haspopup="menu"
+              title={uiText("定位到视角书签 · 右键管理")} expanded={Boolean(bookmarkMenu && bookmarkMenu !== bookmarkSave.current)}
               aria-controls={bookmarkMenu && bookmarkMenu !== bookmarkSave.current ? bookmarkMenuId : undefined}
               aria-keyshortcuts="Shift+F10" onContextMenu={showBookmarkMenu} onKeyDown={bookmarkTriggerKeys}
               onClick={()=>{setReturnCamera(store.getCamera());store.setCamera(bookmark)}}/>}
-            {returnCamera&&<SymbolAction name="back" label="返回上一视角" onClick={()=>{store.setCamera(returnCamera);setReturnCamera(null)}}/>}
+            {returnCamera&&<SymbolAction name="back" label={uiText("返回上一视角")} onClick={()=>{store.setCamera(returnCamera);setReturnCamera(null)}}/>}
             <ZoomControls changeZoom={zoom} fit={()=>{setReturnCamera(store.getCamera());fit()}} />
           </div>
           <div className="board-help" ref={helpRef}>
-            <SymbolAction name="help" label="画布快捷操作" expanded={help} onClick={()=>setHelp(v=>!v)}/>
-            {help&&<div>双击新建或编辑 · 拖动端口连线<br/>B 手绘 · P 钢笔 · E 橡皮 · G 油漆桶 · V 选择<br/>[ / ] 调节笔或橡皮半径<br/>Alt 点击取色 · 手绘时按住 Shift 画直线<br/>钢笔点击落点，拖出方向柄。Shift 约束角度，Alt 改转角，Enter 完成。<br/>Shift 拖动缩放手柄保持比例<br/>右键操作 · Delete 删除<br/>滚轮平移 · Ctrl + 滚轮缩放<br/>Shift 点选 · Ctrl + C / V 复制粘贴</div>}
+            <SymbolAction name="help" label={uiText("画布快捷操作")} expanded={help} onClick={()=>setHelp(v=>!v)}/>
+            {help&&<div>{uiText("双击新建或编辑 · 拖动端口连线")}<br/>{uiText("B 手绘 · P 钢笔 · E 橡皮 · G 油漆桶 · V 选择")}<br/>{uiText("[ / ] 调节笔或橡皮半径")}<br/>{uiText("Alt 点击取色 · 手绘时按住 Shift 画直线")}<br/>{uiText("钢笔点击落点，拖出方向柄。Shift 约束角度，Alt 改转角，Enter 完成。")}<br/>{uiText("Shift 拖动缩放手柄保持比例")}<br/>{uiText("右键操作 · Delete 删除")}<br/>{uiText("滚轮平移 · Ctrl + 滚轮缩放")}<br/>{uiText("Shift 点选 · Ctrl + C / V 复制粘贴")}</div>}
           </div>
         </div>
       </div>

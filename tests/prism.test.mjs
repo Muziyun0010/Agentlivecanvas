@@ -223,4 +223,15 @@ test('connection lettering replaces the line without a badge or an arrow',()=>{
   }
   const store=makeBoard(seed,null)
   assert.ok(store.getAllEdges().every(e=>e.style.targetArrowhead==='none'&&e.style.sourceArrowhead==='none'))
+  const directed = { ...seed, relations: seed.relations.map((r,i)=>({...r,direction:i%2?'forward':'both'})) }
+  const directedStore=makeBoard(directed,null)
+  assert.ok(directedStore.getAllEdges().every(e=>e.style.targetArrowhead==='none'&&e.style.sourceArrowhead==='none'))
+  assert.deepEqual(directedStore.getAllEdges().map(e=>e.data.direction), directed.relations.filter(r=>seed.nodes.find(n=>n.id===r.from)?.parentId===null&&seed.nodes.find(n=>n.id===r.to)?.parentId===null).map(r=>r.direction))
+  // Check the actual custom optical renderer, not just the upstream style.
+  const baseline = JSON.stringify(strokes)
+  for (const direction of ['forward','both','none']) {
+    strokes=[];texts=[]
+    paintPrismEdge(ctx,points,{...edge,data:{direction}},null,null,{zoom:1,state:'selected'})
+    assert.equal(JSON.stringify(strokes),baseline,'Direction must not change the visible guide or add arrow strokes')
+  }
 })

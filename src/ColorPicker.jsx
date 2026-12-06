@@ -1,3 +1,4 @@
+import { uiText } from './i18n.mjs'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { isHexColor } from './editor-model.mjs'
 import { SymbolAction } from './Glyph.jsx'
@@ -5,10 +6,10 @@ import { SymbolAction } from './Glyph.jsx'
 const limit = (value, max = 1) => Math.max(0, Math.min(max, value))
 const stop = event => event.stopPropagation()
 export const drawingColorPresets = [
-  ['白', '#ffffff'], ['炭黑', '#17181c'], ['朱红', '#e25c58'], ['琥珀黄', '#ebc34c'],
-  ['叶绿', '#64ac69'], ['天空蓝', '#5da7e0'], ['紫罗兰', '#9073cf'], ['玫粉', '#d875a5'],
-  ['雾灰', '#b7bdc7'], ['板岩灰', '#68707c'], ['珊瑚橙', '#e58c50'], ['暖白', '#f4eee6'],
-  ['橄榄绿', '#85894f'], ['青绿', '#43a9a3'], ['靛蓝', '#435cb0'], ['赭棕', '#935e49'],
+  [uiText('白'), '#ffffff'], [uiText('炭黑'), '#17181c'], [uiText('朱红'), '#e25c58'], [uiText('琥珀黄'), '#ebc34c'],
+  [uiText('叶绿'), '#64ac69'], [uiText('天空蓝'), '#5da7e0'], [uiText('紫罗兰'), '#9073cf'], [uiText('玫粉'), '#d875a5'],
+  [uiText('雾灰'), '#b7bdc7'], [uiText('板岩灰'), '#68707c'], [uiText('珊瑚橙'), '#e58c50'], [uiText('暖白'), '#f4eee6'],
+  [uiText('橄榄绿'), '#85894f'], [uiText('青绿'), '#43a9a3'], [uiText('靛蓝'), '#435cb0'], [uiText('赭棕'), '#935e49'],
 ]
 
 export function hexToHsv(hex, previousHue = 0) {
@@ -106,7 +107,7 @@ export function ColorPicker({ id, initialColor, onChange, onClose }) {
   }
 
   const percentage = value => Math.round(value * 100)
-  return <form id={id} className="drawing-color-panel" aria-label="自由调色" data-board-control
+  return <form id={id} className="drawing-color-panel" aria-label={uiText("自由调色")} data-board-control
     onPointerDown={stop} onPointerMove={stop} onPointerUp={stop} onClick={stop} onDoubleClick={stop}
     onContextMenu={stop} onWheel={stop}
     onKeyDown={event => {
@@ -119,23 +120,23 @@ export function ColorPicker({ id, initialColor, onChange, onClose }) {
       setPicker(hexToHsv(value, latest.current.h), true)
       onClose()
     }}>
-    <div className="drawing-color-plane" role="group" aria-label="饱和度和明度" {...control('sv')}
+    <div className="drawing-color-plane" role="group" aria-label={uiText("饱和度和明度")} {...control('sv')}
       style={{ '--picker-hue': color.h, '--picker-s': `${color.s * 100}%`, '--picker-v': `${(1 - color.v) * 100}%` }}>
-      <input ref={saturation} type="range" min={0} max={100} aria-label="饱和度" value={percentage(color.s)}
+      <input ref={saturation} type="range" min={0} max={100} aria-label={uiText("饱和度")} value={percentage(color.s)}
         onChange={event => setPicker({ ...latest.current, s: Number(event.target.value) / 100 }, true)}/>
-      <span className="drawing-color-reading" aria-hidden="true">饱和度 {percentage(color.s)}%</span>
-      <input type="range" min={0} max={100} aria-label="明度" value={percentage(color.v)}
+      <span className="drawing-color-reading" aria-hidden="true">{uiText("饱和度 ")}{percentage(color.s)}%</span>
+      <input type="range" min={0} max={100} aria-label={uiText("明度")} value={percentage(color.v)}
         onChange={event => setPicker({ ...latest.current, v: Number(event.target.value) / 100 }, true)}/>
-      <span className="drawing-color-reading" aria-hidden="true">明度 {percentage(color.v)}%</span>
+      <span className="drawing-color-reading" aria-hidden="true">{uiText("明度 ")}{percentage(color.v)}%</span>
       <span className="drawing-color-marker" aria-hidden="true"/>
     </div>
-    <div className="drawing-color-hue" role="slider" tabIndex={0} aria-label="色相" aria-valuemin={0} aria-valuemax={360}
+    <div className="drawing-color-hue" role="slider" tabIndex={0} aria-label={uiText("色相")} aria-valuemin={0} aria-valuemax={360}
       aria-valuenow={Math.round(color.h)} aria-valuetext={`${Math.round(color.h)}°`} onKeyDown={hueKeys} {...control('h')}
       style={{ '--picker-s': `${color.h / 3.6}%`, '--picker-v': '50%' }}>
       <span className="drawing-color-marker" aria-hidden="true"/>
     </div>
-    <div className="drawing-color-presets" role="group" aria-label="预设绘图色">
-      <span aria-hidden="true">预设</span>
+    <div className="drawing-color-presets" role="group" aria-label={uiText("预设绘图色")}>
+      <span aria-hidden="true">{uiText("预设")}</span>
       <div className="drawing-color-swatches">
         {drawingColorPresets.map(([name, hex]) => <button key={hex} type="button" className="drawing-color-choice"
           aria-label={`${name} ${hex}`} aria-pressed={currentHex === hex} title={`${name} · ${hex}`}
@@ -148,8 +149,8 @@ export function ColorPicker({ id, initialColor, onChange, onClose }) {
       <label className="drawing-color-hex"><span aria-hidden="true" className="drawing-color-result" style={{ background: currentHex }}/>
         HEX <input type="text" maxLength={7} value={draft} autoComplete="off" spellCheck={false}
           onChange={event => setDraft(event.target.value)}/></label>
-      <button className="pane-command" type="submit" disabled={!isHexColor(value)}>应用</button>
-      <SymbolAction name="close" size={14} label="关闭调色" onClick={onClose}/>
+      <button className="pane-command" type="submit" disabled={!isHexColor(value)}>{uiText("应用")}</button>
+      <SymbolAction name="close" size={14} label={uiText("关闭调色")} onClick={onClose}/>
     </div>
   </form>
 }

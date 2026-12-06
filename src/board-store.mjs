@@ -1,5 +1,5 @@
 import { asEdgeId, asNodeId, createCanvasStore, defineNode } from '@canvas-harness/core'
-import { defaultPlacement, kinds, objectFields, titleOf } from './project.mjs'
+import { defaultPlacement, objectFields } from './project.mjs'
 import { scopeData } from './canvas-projection.mjs'
 import { placeholderZoom, structureZoom, zoomTier } from './workspace-view.mjs'
 import { fonts, noteLayout, palette } from './theme.mjs'
@@ -8,9 +8,11 @@ import { visualContour, surfaceState } from './node-fluid.mjs'
 import { transformBubbleCanvas } from './silverwolf/bubble-surface.js'
 import { cornerRadius } from './liquid-contour.mjs'
 import { paintNodePrism } from './prism.mjs'
-import { attentionLabels, projectAttention } from './project-attention.mjs'
+import { projectAttention } from './project-attention.mjs'
 import { containsFilledRegion, filledRegionType, paintFilledRegion } from './drawing-fill.mjs'
 import { hitPenPath, paintPenPath } from './pen-path.mjs'
+import { kinds, titleOf, attentionLabels } from './ui-labels.mjs'
+import { uiText } from './i18n.mjs'
 
 export const accent = palette.accent
 export const canvasBackground = { color: 'transparent', pattern: 'none' }
@@ -39,6 +41,15 @@ export const noteUsesCompactLayout = node => node.data?.stable && node.h <= 116
 export const noteIsFolded = node => noteUsesCompactLayout(node) && !noteAttention(node)
 const compactReviewLayout = { ...noteLayout, top: 9, bottom: 8, gap: 4 }
 export const noteFrameLayout = node => noteUsesCompactLayout(node) && noteAttention(node) ? compactReviewLayout : noteLayout
+
+// The footer is a single row. If it cannot fit with the title (and at least
+// one line of visible body when applicable), place the entire row outside.
+export function noteFooterOutside(node, titleHeight, requiredWidth = 0, hasVisibleBody = false) {
+  const { top, bottom, metaLine, footLine, inset, gap, bodyLine } = noteFrameLayout(node)
+  const minimumHeight = top + bottom + metaLine + titleHeight + footLine + gap * 3 +
+    (hasVisibleBody ? bodyLine : 0)
+  return node.h < minimumHeight || requiredWidth > Math.max(0, node.w - inset * 2) + 1
+}
 
 function drawBody(ctx, body, x, y, width, height, layout) {
   const lastY = height - layout.bottom - layout.footLine - layout.gap - layout.bodyLine / 2
@@ -122,7 +133,7 @@ function researchNote(view) {
         ctx.stroke()
       }
       const kindLabel = kinds[kind]
-      ctx.fillText(kindLabel + (!attention && node.data?.stable ? ' · 已稳定' : ''), inset + marker, metaY, Math.max(1, maxWidth - marker))
+      ctx.fillText(kindLabel + (!attention && node.data?.stable ? uiText(' · 已稳定') : ''), inset + marker, metaY, Math.max(1, maxWidth - marker))
       if (attention) {
         const statusX = inset + marker + ctx.measureText(kindLabel + ' · ').width
         const room = inset + maxWidth - statusX
@@ -156,8 +167,9 @@ export function portEnd(node, outgoing, id) {
 }
 
 export function relationStyle(color, direction) {
-  return { strokeColor: color ?? palette.edge, strokeWidth: 1.6, targetArrowhead: ['forward', 'both'].includes(direction) ? 'arrow' : 'none',
-    sourceArrowhead: direction === 'both' ? 'arrow' : 'none', fontFamily: 'sans-serif', fontSize: 'S',
+  // Direction remains part of the relation data, not a visible arrowhead.
+  return { strokeColor: color ?? palette.edge, strokeWidth: 1.6, targetArrowhead: 'none',
+    sourceArrowhead: 'none', fontFamily: 'sans-serif', fontSize: 'S',
     textColor: palette.secondary, labelBackground: 'none' }
 }
 

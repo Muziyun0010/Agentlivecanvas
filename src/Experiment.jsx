@@ -1,3 +1,4 @@
+import { uiText, uiLocale } from './i18n.mjs'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { archiveExperimentResult, canonicalExperimentJson, experimentEventLimit, experimentEventParameters, experimentFileLimit,
   formatExperimentValue, isInteractiveExperiment } from './experiment.mjs'
@@ -44,10 +45,10 @@ function ExperimentParameter({ parameter, value, onChange }) {
 
   return <div className="experiment-parameter" data-board-control>
     <span>{label}</span>
-    <input aria-label={label + '滑块'} className="experiment-range" type="range" value={value} min={min} max={max} step={step}
+    <input aria-label={label + uiText('滑块')} className="experiment-range" type="range" value={value} min={min} max={max} step={step}
       style={{ '--range-position': rangePosition(value, min, max) + '%' }}
       onChange={event => onChange(event.target.valueAsNumber)} />
-    <input aria-label={label + '数值'} type="number" inputMode={integer ? 'numeric' : 'decimal'} value={draft ?? value}
+    <input aria-label={label + uiText('数值')} type="number" inputMode={integer ? 'numeric' : 'decimal'} value={draft ?? value}
       min={min} max={max} step={integer ? 1 : 'any'} onChange={event => setDraft(event.target.value)} onBlur={commit}
       onKeyDown={event => {
         if (event.key !== 'Enter' && event.key !== 'Escape') return
@@ -120,9 +121,9 @@ function ExperimentPlot({ label, unit, values, interactive = false, vector = fal
     return vector ? Math.min(last, Math.floor(ratio * values.length)) : Math.round(ratio * last)
   }, selector)
   const value = numberWithUnit(values[index], unit)
-  const position = point => selector ? '索引 ' + point + ' / ' + last
-    : vector ? '分量 ' + (point + 1) + ' / ' + values.length
-      : (interactive ? '事件 ' : '步 ') + point + ' / ' + last
+  const position = point => selector ? uiText('索引 ') + point + ' / ' + last
+    : vector ? uiText('分量 ') + (point + 1) + ' / ' + values.length
+      : (interactive ? uiText('事件 ') : uiText('步 ')) + point + ' / ' + last
   const inputIndex = selector?.onChange ? selector.value : index
   const ariaOffset = vector && !selector ? 1 : 0
   const scaleMin = vector ? Math.min(0, min) : min
@@ -141,7 +142,7 @@ function ExperimentPlot({ label, unit, values, interactive = false, vector = fal
       <output title={String(values[index]) + (unit ? ' ' + unit : '')}>{value}</output>
     </figcaption>
     <div className="experiment-plot" data-board-control data-scrubbable={last > 0} data-selectable={Boolean(selector?.onChange)}
-      {...(last > 0 && { role: 'slider', tabIndex: 0, 'aria-label': selector?.onChange ? selector.label : label + '采样位置',
+      {...(last > 0 && { role: 'slider', tabIndex: 0, 'aria-label': selector?.onChange ? selector.label : label + uiText('采样位置'),
         'aria-valuemin': ariaOffset, 'aria-valuemax': last + ariaOffset, 'aria-valuenow': inputIndex + ariaOffset,
         'aria-valuetext': position(inputIndex) + ' · ' + numberWithUnit(values[inputIndex], unit) })}
       {...controls}>
@@ -164,7 +165,7 @@ function ExperimentPlot({ label, unit, values, interactive = false, vector = fal
       </svg>
     </div>
     <div className="experiment-chart-domain">
-      <span>{selector ? `已选索引 ${selector.value}${index !== selector.value ? ` · 查看 ${index}` : ''}` : position(index)}</span>
+      <span>{selector ? uiText`已选索引 ${selector.value}${index !== selector.value ? uiText` · 查看 ${index}` : ''}` : position(index)}</span>
       {min !== max && <span>{formatExperimentValue(min)} — {formatExperimentValue(max)}</span>}
     </div>
   </figure>
@@ -187,7 +188,7 @@ function WidgetPlot({ item, xOutput, yOutputs }) {
     const pointer = localPlotPoint(plot.current, event)
     return pointer && nearestPlotSample(points, pointer)
   })
-  const sample = `事件 ${index} / ${last}`
+  const sample = uiText`事件 ${index} / ${last}`
   const xValue = xOutput && `${xOutput.label} ${numberWithUnit(xOutput.values[index], xOutput.unit)}`
   const yValues = yOutputs.map(output => numberWithUnit(output.values[index], output.unit))
   const axisRange = ({ min, max }, unit) => min === max ? numberWithUnit(min, unit)
@@ -200,7 +201,7 @@ function WidgetPlot({ item, xOutput, yOutputs }) {
   return <figure className="experiment-chart experiment-widget-plot" data-geometry={item.geometry}>
     <figcaption><span>{title}</span><span className="experiment-chart-domain">{sample}</span></figcaption>
     <div className="experiment-plot" data-board-control data-scrubbable={last > 0}
-      {...(last > 0 && { role: 'slider', tabIndex: 0, 'aria-label': `${title}采样位置`, 'aria-valuemin': 0,
+      {...(last > 0 && { role: 'slider', tabIndex: 0, 'aria-label': uiText`${title}采样位置`, 'aria-valuemin': 0,
         'aria-valuemax': last, 'aria-valuenow': index,
         'aria-valuetext': [sample, xValue, ...yOutputs.map(({ label }, point) => `${label} ${yValues[point]}`)].filter(Boolean).join(' · '),
       })} {...controls}>
@@ -215,9 +216,9 @@ function WidgetPlot({ item, xOutput, yOutputs }) {
       </svg>
     </div>
     <div className="experiment-chart-domain">
-      <span>{xOutput ? `横轴 ${xValue}` : '横轴 交互事件'}</span>
-      <span>纵轴 {axisRange(y, yOutputs[0].unit)}</span>
-      {xOutput && x.min !== x.max && <span>范围 {axisRange(x, xOutput.unit)}</span>}
+      <span>{xOutput ? uiText`横轴 ${xValue}` : uiText('横轴 交互事件')}</span>
+      <span>{uiText("纵轴 ")}{axisRange(y, yOutputs[0].unit)}</span>
+      {xOutput && x.min !== x.max && <span>{uiText("范围 ")}{axisRange(x, xOutput.unit)}</span>}
     </div>
     <dl className="experiment-plot-key">
       {yOutputs.map(({ id, label, values }, position) => <div className="experiment-plot-series" data-series={position} key={id}>
@@ -235,8 +236,8 @@ function SampleTable({ outputs, series }) {
   const offset = Math.min(page, pages - 1) * perPage
   const end = Math.min(count, offset + perPage)
   return <>
-    <table className="experiment-samples" aria-label="逐步实验结果">
-      <thead><tr><th scope="col">步</th>{outputs.map(({ id, label, unit }) => <th key={id} scope="col"
+    <table className="experiment-samples" aria-label={uiText("逐步实验结果")}>
+      <thead><tr><th scope="col">{uiText("步")}</th>{outputs.map(({ id, label, unit }) => <th key={id} scope="col"
         title={unit ? `${label}（${unit}）` : label}>{unit ? `${label}（${unit}）` : label}</th>)}</tr></thead>
       <tbody>{series[0].values.slice(offset, end).map((_, index) => {
         const step = offset + index
@@ -244,12 +245,12 @@ function SampleTable({ outputs, series }) {
           <td key={id} title={String(values[step])}>{formatExperimentValue(values[step])}</td>)}</tr>
       })}</tbody>
     </table>
-    {pages > 1 && <div className="experiment-sample-controls" aria-label="实验结果分页">
+    {pages > 1 && <div className="experiment-sample-controls" aria-label={uiText("实验结果分页")}>
       <button className="experiment-command" type="button" data-board-control disabled={offset === 0}
-        onClick={() => setPage(offset / perPage - 1)}>前一组</button>
-      <span>第 {offset}–{end - 1} 步</span>
+        onClick={() => setPage(offset / perPage - 1)}>{uiText("前一组")}</button>
+      <span>{uiText("第 ")}{offset}–{end - 1}{uiText(" 步")}</span>
       <button className="experiment-command" type="button" data-board-control disabled={end === count}
-        onClick={() => setPage(offset / perPage + 1)}>后一组</button>
+        onClick={() => setPage(offset / perPage + 1)}>{uiText("后一组")}</button>
     </div>}
   </>
 }
@@ -260,7 +261,7 @@ function RunResults({ definition, series }) {
   const view = presentation?.view ?? 'trace'
   const selected = Math.max(0, outputs.findIndex(output => output.id === (chosen ?? presentation?.defaultOutput)))
   return <div className="experiment-traces">
-    {(view !== 'trace' || outputs.length > 1) && <div className="experiment-results" aria-label="末步输出">
+    {(view !== 'trace' || outputs.length > 1) && <div className="experiment-results" aria-label={uiText("末步输出")}>
       {outputs.map(({ id, label, unit }, index) => {
         const value = numberWithUnit(series[index].values.at(-1), unit)
         const result = <><span>{label}</span><output>{value}</output></>
@@ -280,7 +281,7 @@ function downloadExperiment(definition, source) {
   const link = document.createElement('a')
   const name = definition.presentation?.name?.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim()
   link.href = url
-  link.download = name ? `实验-${name}.experiment.json` : '实验定义.experiment.json'
+  link.download = name ? uiText`实验-${name}.experiment.json` : uiText('实验定义.experiment.json')
   try { link.click() }
   finally { setTimeout(() => URL.revokeObjectURL(url), 1000) }
 }
@@ -397,7 +398,7 @@ export function ExperimentDefinition({ definition, onChange, archive, onCreate, 
       if (!signal.aborted && !newExperiment) {
         restoreFocus.current = true
         setDraft(null)
-        setNotice(onCreate ? '已创建实验。' : '实验定义已保存。')
+        setNotice(onCreate ? uiText('已创建实验。') : uiText('实验定义已保存。'))
       }
     })
   }
@@ -405,20 +406,18 @@ export function ExperimentDefinition({ definition, onChange, archive, onCreate, 
   return <div className="experiment-definition-tools">
     {!draft && <div className="experiment-actions">
       <button className="inspect-text-action" type="button" data-board-control ref={editButton}
-        disabled={busy} onClick={begin}>{onCreate ? '用归档创建实验' : '编辑并试运行'}</button>
+        disabled={busy} onClick={begin}>{onCreate ? uiText('用归档创建实验') : uiText('编辑并试运行')}</button>
       {!onCreate && <>
         <label className="inspect-text-action experiment-import" data-disabled={busy} data-board-control>
-          <input type="file" aria-label="导入实验定义" accept=".json,application/json" disabled={busy} onChange={load} />
-          导入文件
-        </label>
-        <button className="inspect-text-action" type="button" aria-label="导出实验定义" data-board-control
-          disabled={busy} onClick={() => exportFile(definition)}>导出文件</button>
+          <input type="file" aria-label={uiText("导入实验定义")} accept=".json,application/json" disabled={busy} onChange={load} />{uiText("导入文件")}</label>
+        <button className="inspect-text-action" type="button" aria-label={uiText("导出实验定义")} data-board-control
+          disabled={busy} onClick={() => exportFile(definition)}>{uiText("导出文件")}</button>
       </>}
     </div>}
     {draft && <>
       <form className="experiment-draft" data-board-control onPointerDown={event => event.stopPropagation()}
         onSubmit={event => { event.preventDefault(); void testDraft() }}>
-        <JsonValueEditor source={draft.source} label="定义草稿" maxLength={experimentFileLimit} readOnly={busy}
+        <JsonValueEditor source={draft.source} label={uiText("定义草稿")} maxLength={experimentFileLimit} readOnly={busy}
           onChange={source => { setError(''); setDraft({ ...draft, source, candidate: undefined }) }}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing) return
@@ -433,31 +432,27 @@ export function ExperimentDefinition({ definition, onChange, archive, onCreate, 
             }
           }}/>
         {outdated && <div role="alert" className="experiment-error">
-          {onCreate ? '原运行记录已更新。可导出已验证的草稿，或取消后从最新记录开始。'
-            : '当前定义已更新。可导出已验证的草稿，再按最新定义编辑。'}</div>}
+          {onCreate ? uiText('原运行记录已更新。可导出已验证的草稿，或取消后从最新记录开始。')
+            : uiText('当前定义已更新。可导出已验证的草稿，再按最新定义编辑。')}</div>}
         <div className="experiment-actions">
           <button className="inspect-text-action" type="submit" title="Ctrl / ⌘ + Enter"
             disabled={busy || !draft.source.trim() || Boolean(draft.candidate)}>
-            {operation === 'testing' ? '正在验证…' : '试运行'}</button>
+            {operation === 'testing' ? uiText('正在验证…') : uiText('试运行')}</button>
           <button className="inspect-text-action" type="button" disabled={busy || !canSave} onClick={apply}>
-            {operation === 'saving' ? '正在保存…' : newExperiment ? '添加到画布' : onCreate ? '创建独立实验' : '保存定义'}</button>
+            {operation === 'saving' ? uiText('正在保存…') : newExperiment ? uiText('添加到画布') : onCreate ? uiText('创建独立实验') : uiText('保存定义')}</button>
           {newExperiment && <label className="inspect-text-action experiment-import" data-disabled={busy}>
-            <input type="file" aria-label="导入实验草稿" accept=".json,application/json" disabled={busy} onChange={load} />
-            导入文件
-          </label>}
+            <input type="file" aria-label={uiText("导入实验草稿")} accept=".json,application/json" disabled={busy} onChange={load} />{uiText("导入文件")}</label>}
           {draft.candidate && <button className="inspect-text-action" type="button" disabled={busy}
-            onClick={() => exportFile(draft.candidate)}>导出草稿</button>}
-          <button className="inspect-text-action" type="button" disabled={operation === 'saving'} onClick={closeDraft}>取消</button>
+            onClick={() => exportFile(draft.candidate)}>{uiText("导出草稿")}</button>}
+          <button className="inspect-text-action" type="button" disabled={operation === 'saving'} onClick={closeDraft}>{uiText("取消")}</button>
         </div>
       </form>
       {newExperiment && world && requestProject &&
         <ExperimentReuse key={world.id} world={world} request={requestProject} disabled={busy} onLoad={reuseDefinition}/>}
-      {draft.candidate && <section className="experiment-draft-preview" aria-label="草稿试运行" data-board-control>
-        <span>草稿试运行</span>
+      {draft.candidate && <section className="experiment-draft-preview" aria-label={uiText("草稿试运行")} data-board-control>
+        <span>{uiText("草稿试运行")}</span>
         {draft.archive && <label className="experiment-draft-conditions">
-          <input type="checkbox" checked={fromRun} onChange={event => setFromRun(event.target.checked)}/>
-          试运行沿用原记录的条件
-        </label>}
+          <input type="checkbox" checked={fromRun} onChange={event => setFromRun(event.target.checked)}/>{uiText("试运行沿用原记录的条件")}</label>}
         {trial.error ? <p className="experiment-error" role="alert">{trial.error}</p> :
           <Experiment key={String(fromRun)} definition={draft.candidate} initialInput={trial.input}/>}
       </section>}
@@ -468,9 +463,9 @@ export function ExperimentDefinition({ definition, onChange, archive, onCreate, 
 }
 
 const rerunEvidenceRoles = {
-  record: '仅保存运行记录',
-  supports: '支持证据',
-  contradicts: '矛盾证据',
+  record: uiText('仅保存运行记录'),
+  supports: uiText('支持证据'),
+  contradicts: uiText('矛盾证据'),
 }
 
 export function RecordEvidence({ definition, input, result, onSaveEvidence, disabled, question }) {
@@ -507,28 +502,27 @@ export function RecordEvidence({ definition, input, result, onSaveEvidence, disa
 
   return <>
     {question && <fieldset className="experiment-evidence-purpose" disabled={disabled || saving || added} data-board-control>
-      <legend>复验结果用途</legend>
+      <legend>{uiText("复验结果用途")}</legend>
       <div className="experiment-evidence-options">
         {Object.entries(rerunEvidenceRoles).map(([role, label]) => <label key={role}>
           <input type="radio" name={roleGroup} value={role} checked={meaning === role}
             onChange={() => setMeaning(role)}/>{label}
         </label>)}
       </div>
-      {linking && candidateTargets.length > 0 && <label className="experiment-evidence-target">关联对象
-        <Choice aria-label="关联对象" value={selectedTarget} onValueChange={setSelectedTarget}>
-          <option value="" disabled>选择问题或候选解释</option>
-          <option value={question.id}>当前问题 · {question.title}</option>
-          {candidateTargets.map(({ id, title }) => <option key={id} value={id}>原候选解释 · {title}</option>)}
+      {linking && candidateTargets.length > 0 && <label className="experiment-evidence-target">{uiText("关联对象")}<Choice aria-label={uiText("关联对象")} value={selectedTarget} onValueChange={setSelectedTarget}>
+          <option value="" disabled>{uiText("选择问题或候选解释")}</option>
+          <option value={question.id}>{uiText("当前问题 · ")}{question.title}</option>
+          {candidateTargets.map(({ id, title }) => <option key={id} value={id}>{uiText("原候选解释 · ")}{title}</option>)}
         </Choice>
       </label>}
     </fieldset>}
     <span className="experiment-evidence-action" aria-live="polite">
       {added && !saving && <span className="experiment-evidence-added"><Glyph name="check" size={14}/>
-        {question ? (meaning === 'record' ? '已保存运行记录' : `已保存为${rerunEvidenceRoles[meaning]}`) : '证据已添加'}
+        {question ? (meaning === 'record' ? uiText('已保存运行记录') : uiText`已保存为${rerunEvidenceRoles[meaning]}`) : uiText('证据已添加')}
       </span>}
       {(!question || !added) && <button className="experiment-command" type="button" disabled={!canSave}
-        data-board-control onClick={record}>{question ? (saving ? '正在保存…' : '保存复验结果')
-          : (saving ? '正在记录…' : added ? '再次记录' : '记录为证据')}</button>}
+        data-board-control onClick={record}>{question ? (saving ? uiText('正在保存…') : uiText('保存复验结果'))
+          : (saving ? uiText('正在记录…') : added ? uiText('再次记录') : uiText('记录为证据'))}</button>}
     </span>
     {error && <div className="experiment-error" role="alert">{error}</div>}
   </>
@@ -537,7 +531,7 @@ export function RecordEvidence({ definition, input, result, onSaveEvidence, disa
 function RunTools({ definition, input, result, onSaveEvidence, pending, status, reset, resetLabel, canReset }) {
   return <>
     <div className="experiment-run-tools">
-      <span className="experiment-run-stage" role="status">{pending ? '计算中…' : status}</span>
+      <span className="experiment-run-stage" role="status">{pending ? uiText('计算中…') : status}</span>
       <div className="experiment-actions">
         {canReset && <button className="experiment-command experiment-secondary" aria-label={resetLabel}
           title={resetLabel} type="button" data-board-control onClick={reset}><Glyph name="refresh" size={14}/></button>}
@@ -554,7 +548,7 @@ function TimedExperiment({ definition, onSaveEvidence, initialInput }) {
   const { run, pending, error } = useExperimentResult('run', args)
   return <>
     <RunTools {...{ definition, onSaveEvidence, pending }} input={inputs} result={run}
-      status={definition.steps + ' 步'} resetLabel={error ? '用默认参数重试' : '恢复默认参数'} canReset={Boolean(error) || Object.keys(inputs).length > 0}
+      status={definition.steps + uiText(' 步')} resetLabel={error ? uiText('用默认参数重试') : uiText('恢复默认参数')} canReset={Boolean(error) || Object.keys(inputs).length > 0}
       reset={() => setInputs({})} />
     {definition.parameters.map(parameter => <ExperimentParameter key={parameter.id}
       parameter={parameter} value={inputs[parameter.id] ?? parameter.default}
@@ -646,7 +640,7 @@ function WidgetExperiment({ definition, onSaveEvidence, initialInput }) {
     }
 
     if (unchanged) settle(run)
-    else if (input.length > experimentEventLimit) settle(undefined, '本轮交互已达上限，请记录证据后开始新一轮。')
+    else if (input.length > experimentEventLimit) settle(undefined, uiText('本轮交互已达上限，请记录证据后开始新一轮。'))
     else experimentRuntime.request('run', [definition, input], request.signal).then(
       result => settle(result), issue => settle(undefined, issue.message))
     return () => request.abort()
@@ -656,17 +650,17 @@ function WidgetExperiment({ definition, onSaveEvidence, initialInput }) {
     setSession(previous => {
       const queue = appendWidgetInteraction(previous.queue, event)
       return queue.length <= experimentEventLimit ? { ...previous, queue, error: undefined }
-        : { ...previous, error: '待处理交互已达上限，请等待本轮计算。' }
+        : { ...previous, error: uiText('待处理交互已达上限，请等待本轮计算。') }
     })
   }
 
   const count = events.length
-  const status = count === 0 ? '初始状态'
-    : count >= experimentEventLimit - 5 ? count + ' / ' + experimentEventLimit + ' 次交互'
-      : count + ' 次交互'
+  const status = count === 0 ? uiText('初始状态')
+    : count >= experimentEventLimit - 5 ? count + ' / ' + experimentEventLimit + uiText(' 次交互')
+      : count + uiText(' 次交互')
   return <>
     <RunTools {...{ definition, onSaveEvidence, status, pending }} input={events} result={run}
-      resetLabel="开始新一轮" canReset={Boolean(count || next || error)}
+      resetLabel={uiText("开始新一轮")} canReset={Boolean(count || next || error)}
       reset={() => setSession({ events: [], queue: [], archivedCount: 0 })}/>
     {run && <WidgetLayout definition={definition} result={run} pendingEvents={session.queue} dispatch={dispatch} />}
     {error && <div className="experiment-error" role="alert">{error}</div>}
@@ -676,7 +670,7 @@ function WidgetExperiment({ definition, onSaveEvidence, initialInput }) {
 export function Experiment({ definition, onChange, onSaveEvidence, initialInput }) {
   if (!definition) return null
   const Component = isInteractiveExperiment(definition) ? WidgetExperiment : TimedExperiment
-  return <div className="experiment-view" aria-label="交互实验">
+  return <div className="experiment-view" aria-label={uiText("交互实验")}>
     <Component key={JSON.stringify(definition)} {...{ definition, onSaveEvidence, initialInput }}/>
     {onChange && <ExperimentDefinition definition={definition} onChange={onChange} />}
   </div>
@@ -689,12 +683,12 @@ function OutputReading({ output, exact }) {
   if (!Array.isArray(value)) return exact ? <code>{format(value)}{unit && ' ' + unit}</code> : numberWithUnit(value, unit)
   if (exact && value.length <= 4) return <code>[{value.map(format).join(', ')}]{unit && ' ' + unit}</code>
   return <details className="pane-fold branch-output-vector">
-    <summary>{value.length} 个分量{unit && ' · ' + unit}</summary>
+    <summary>{value.length}{uiText(" 个分量")}{unit && ' · ' + unit}</summary>
     <code>{value.map(format).join(', ')}</code>
   </details>
 }
 
-export function ExperimentOutputComparison({ left = [], right = [], leftLabel, rightLabel, label = '最后输出', changed, exact = false }) {
+export function ExperimentOutputComparison({ left = [], right = [], leftLabel, rightLabel, label = uiText('最后输出'), changed, exact = false }) {
   const [reference, current] = [left, right].map(outputs => new Map(outputs.map(output => [output.id, output])))
   const ids = [...new Set([...reference.keys(), ...current.keys()])]
   return <table className="branch-compare-table" aria-label={label}>
@@ -712,15 +706,15 @@ function lastOutputs({ definition, series }) {
 }
 
 export function ExperimentRerun({ definition, archive, disabled, onSaveEvidence, question,
-  referenceLabel = '原运行记录', currentLabel = '当前实验' }) {
+  referenceLabel = uiText('原运行记录'), currentLabel = uiText('当前实验') }) {
   const args = useMemo(() => [archive, definition], [archive, definition])
   const { run, error, pending } = useExperimentResult('rerun', args)
   if (error) return <p className="experiment-error" role="alert">{error}</p>
-  if (pending) return <p className="inspect-hint" role="status">正在计算同条件对照…</p>
+  if (pending) return <p className="inspect-hint" role="status">{uiText("正在计算同条件对照…")}</p>
   const record = onSaveEvidence && <RecordEvidence {...{ definition, disabled, onSaveEvidence, question }} input={run.input} result={run}/>
-  return <div className="experiment-view" aria-label="同条件对照结果">
+  return <div className="experiment-view" aria-label={uiText("同条件对照结果")}>
     <div className="experiment-run-tools">
-      <span className="experiment-run-stage">{isInteractiveExperiment(definition) ? `${run.input.length} 次交互` : `${definition.steps} 步`}</span>
+      <span className="experiment-run-stage">{isInteractiveExperiment(definition) ? uiText`${run.input.length} 次交互` : uiText`${definition.steps} 步`}</span>
       {!question && record}
     </div>
     <ExperimentOutputComparison left={lastOutputs(archive)} right={lastOutputs({ definition, series: run.series })}
@@ -736,30 +730,27 @@ export function ExperimentRevalidation({ basis, question, onSaveEvidence, onLoca
   const [saved, setSaved] = useState(null)
   const stale = preview && (!sameExperimentRerunBasis(preview.basis, basis) || preview.question?.id !== question?.id)
 
-  if (!preview && !basis?.definition) return <p className="inspect-hint">当前项目中找不到可复验的原实验。</p>
+  if (!preview && !basis?.definition) return <p className="inspect-hint">{uiText("当前项目中找不到可复验的原实验。")}</p>
 
   async function record(run, meaning, targetId) {
-    if (stale) throw Error('复验依据已变化，请重新复验。')
+    if (stale) throw Error(uiText('复验依据已变化，请重新复验。'))
     const id = preview.question ? await onSaveEvidence(preview.basis, run, meaning, targetId)
       : await onSaveEvidence(preview.basis, run)
     setSaved({ preview, id })
   }
 
-  return <section className="experiment-rerun" aria-label="按原条件复验">
+  return <section className="experiment-rerun" aria-label={uiText("按原条件复验")}>
     <div className="experiment-rerun-heading">
       {(!preview || stale) && basis?.definition && <button type="button" className="inspect-text-action"
         onClick={() => setPreview(previous => ({ basis, question: question && { ...question, candidates: basis.questionTargets },
-          generation: (previous?.generation ?? 0) + 1 }))}>
-        按原条件复验
-      </button>}
-      {preview && <button type="button" className="inspect-text-action" onClick={() => setPreview(null)}>收起复验</button>}
+          generation: (previous?.generation ?? 0) + 1 }))}>{uiText("按原条件复验")}</button>}
+      {preview && <button type="button" className="inspect-text-action" onClick={() => setPreview(null)}>{uiText("收起复验")}</button>}
       {onLocate && saved?.id && saved.preview === preview && <button type="button" className="inspect-text-action"
-        onClick={() => onLocate(saved.id)}><Glyph name="locate" size={13}/>{preview.question ? '定位复验记录' : '定位复验证据'}</button>}
+        onClick={() => onLocate(saved.id)}><Glyph name="locate" size={13}/>{preview.question ? uiText('定位复验记录') : uiText('定位复验证据')}</button>}
     </div>
     {stale && <p className="experiment-error" role="status">
-      {preview.question?.id !== question?.id ? '研究问题已切换。'
-        : preview.question ? '原记录、实验定义或研究问题的依据已变化。' : '原记录或实验定义已变化。'}请重新复验后再保存。
-    </p>}
+      {preview.question?.id !== question?.id ? uiText('研究问题已切换。')
+        : preview.question ? uiText('原记录、实验定义或研究问题的依据已变化。') : uiText('原记录或实验定义已变化。')}{uiText("请重新复验后再保存。")}</p>}
     {preview && <ExperimentRerun key={preview.generation} archive={preview.basis.archive} definition={preview.basis.definition}
       disabled={stale} question={preview.question} onSaveEvidence={onSaveEvidence && record}/>}
   </section>
@@ -775,23 +766,23 @@ function WidgetReplay({ run }) {
   const event = events[index - 1]
   const eventLabel = event?.type === 'action' ? definition.actions.find(action => action.id === event.id).label
     : event ? experimentEventParameters(event).map(([id, value]) =>
-      `${definition.parameters.find(parameter => parameter.id === id).label} ${formatExperimentValue(value)}`).join(' · ') : '初始状态'
+      `${definition.parameters.find(parameter => parameter.id === id).label} ${formatExperimentValue(value)}`).join(' · ') : uiText('初始状态')
   return <>
     {events.length > 0 && <div className="experiment-replay" data-board-control>
       <div className="experiment-replay-line">
         <output>{index} / {events.length} · {eventLabel}</output>
         <div className="experiment-replay-actions">
-          <button className="experiment-command experiment-previous" type="button" title="上一事件" aria-label="上一事件"
+          <button className="experiment-command experiment-previous" type="button" title={uiText("上一事件")} aria-label={uiText("上一事件")}
             disabled={index === 0} onClick={() => setSelected(index - 1)}><Glyph name="chevron-right" size={14}/></button>
-          <button className="experiment-command" type="button" title="下一事件" aria-label="下一事件"
+          <button className="experiment-command" type="button" title={uiText("下一事件")} aria-label={uiText("下一事件")}
             disabled={index === events.length} onClick={() => setSelected(index + 1)}><Glyph name="chevron-right" size={14}/></button>
         </div>
       </div>
-      <input className="experiment-range" type="range" aria-label="回放事件" value={index} min={0} max={events.length}
+      <input className="experiment-range" type="range" aria-label={uiText("回放事件")} value={index} min={0} max={events.length}
         style={{ '--range-position': (index / events.length * 100) + '%' }}
         onChange={event => setSelected(event.target.valueAsNumber)} />
     </div>}
-    {replay.pending && <p className="inspect-hint" role="status">正在回放…</p>}
+    {replay.pending && <p className="inspect-hint" role="status">{uiText("正在回放…")}</p>}
     {replay.error && <p className="experiment-error" role="alert">{replay.error}</p>}
     {result && <WidgetLayout definition={definition} result={result} fieldHistory={run.series} />}
   </>
@@ -802,22 +793,22 @@ export function ExperimentRun({ run }) {
   if (!run) return null
   const { definition, inputs, series, recordedAt } = run
   const interactive = isInteractiveExperiment(run)
-  const time = new Date(recordedAt).toLocaleString('zh-CN', { hour12: false })
-  return <div className="experiment-view" data-recorded="true" aria-label="已记录的实验">
+  const time = new Date(recordedAt).toLocaleString(uiLocale, { hour12: false })
+  return <div className="experiment-view" data-recorded="true" aria-label={uiText("已记录的实验")}>
     <div className="experiment-run-tools">
       <time dateTime={recordedAt}>{time}</time>
-      <span className="experiment-run-stage">{interactive ? run.events.length + ' 次交互' : definition.steps + ' 步'}</span>
+      <span className="experiment-run-stage">{interactive ? run.events.length + uiText(' 次交互') : definition.steps + uiText(' 步')}</span>
     </div>
     {interactive ? <WidgetReplay run={run} /> : <RunResults definition={definition} series={series} />}
     <details className="pane-fold experiment-record-data" data-board-control onToggle={event => setExpanded(event.currentTarget.open)}>
-      <summary>原始记录</summary>
+      <summary>{uiText("原始记录")}</summary>
       {expanded && <>
         {definition.parameters.length > 0 && <dl className="experiment-inputs">
           {definition.parameters.map(({ id, label }) => <div key={id}>
             <dt>{label}</dt><dd>{formatExperimentValue(inputs[id])}</dd>
           </div>)}
         </dl>}
-        <textarea readOnly aria-label="实验原始记录" spellCheck={false}
+        <textarea readOnly aria-label={uiText("实验原始记录")} spellCheck={false}
           value={JSON.stringify(run, null, 2)} />
       </>}
     </details>

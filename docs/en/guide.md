@@ -2,7 +2,7 @@
 
 [Project home](../../README.md) · [简体中文](../zh-CN/guide.md) · [MCP and deployment](integration.md)
 
-> The application interface is currently Chinese. Chinese menu labels are included below to help English readers locate controls.
+> The interface supports English and Simplified Chinese. Choose Preferences → Interface language to switch or follow the system language. Chinese menu labels are included below for reference. Some backend diagnostics and legacy generated content remain untranslated.
 
 ## Start the application
 

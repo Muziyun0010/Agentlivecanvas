@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agentlivecanvas",
+  "version": "0.1.0",
+  "description": "Collaborate on a shared research canvas and preserve the evidence behind each decision.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Agentlivecanvas",
+        "shortDescription": "共享研究画布与实验证据",
+        "longDescription": "在 ChatGPT 和 Codex 读取同一画布的项目大纲、研究讨论、引用和实验。运行实验并提交改动，由研究者在画布上审阅。",
+        "category": "Productivity"
+      }
+    }
+  }
+}

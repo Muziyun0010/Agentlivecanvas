@@ -1,0 +1,64 @@
+.canvas-inspector .pane-heading:has(.inspect-meta) { margin-block-end: 3px; }
+.inspector-types .inspect-item { min-block-size: 29px; }
+.inspect-suggestion-origin {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  color: var(--muted);
+  font-size: .92em;
+  margin-block: 3px 7px;
+}
+
+.inspector-transfer,
+.inspector-edge-fields {
+  display: grid;
+  align-items: start;
+  gap: 3px;
+}
+.inspector-transfer > .pane-command,
+.inspector-edge-fields > .pane-command { justify-self: start; }
+.inspector-transfer .pane-actions { margin-block: 0; }
+.type-choice > .choice-control { max-inline-size: 130px; }
+.inspector-transfer .choice-control,
+.inspector-cross-space .choice-control { max-inline-size: 72%; }
+.inspector-remote-relations > li { display: grid; gap: 2px; }
+.inspector-remote-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.inspector-cross-space {
+  display: grid;
+  gap: 3px;
+  margin-block-start: 6px;
+}
+.inspector-cross-space > .pane-command { justify-self: start; }
+
+.evidence-question { margin-block: 6px 8px; }
+.evidence-question > summary { color: var(--glass-cyan); }
+.evidence-question > summary .ui-symbol { margin-inline: 2px 5px; vertical-align: -2px; }
+.evidence-question .pane-form { gap: 5px; margin: 4px 0 6px 11px; }
+.evidence-question .pane-form p { margin: 0; }
+
+.inspector-compare-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 9px;
+}
+.inspector-compare-heading strong { min-inline-size: 0; }
+.reference-list .pane-command { margin-inline-start: 12px; }
+
+.inspect-endpoints { display: grid; gap: 3px; margin-block: 1px 12px; }
+.inspect-endpoints .inspect-item { position: relative; align-items: flex-start; }
+.inspect-endpoints .port-symbol { margin-block-start: 5px; }
+.inspect-endpoints .inspect-item:first-child:not(:only-child)::before {
+  position: absolute;
+  inset-block: 17px -11px;
+  inset-inline-start: 3px;
+  inline-size: 1px;
+  background: var(--prism-seam);
+  pointer-events: none;
+  content: "";
+}
+.inspector-edge-fields > .inspect-hint { margin-block: 3px; }
+.inspector-edge-actions { margin-block: 9px 0; }
+.inspector-edge-actions .pane-command { margin-inline-start: 5px; }

@@ -1,0 +1,126 @@
+{
+  "version": 4,
+  "presentation": {
+    "name": "8×8 空间活动扩散",
+    "instructions": "选择格点后施加刺激，再逐步推进。比较不同刺激位置、扩散比例和保留系数对活动范围及剩余总量的影响。色标在整个实验中固定为 0–1。"
+  },
+  "parameters": [
+    {
+      "id": "x",
+      "label": "列",
+      "min": 0,
+      "max": 7,
+      "step": 1,
+      "default": 3,
+      "integer": true
+    },
+    {
+      "id": "y",
+      "label": "行",
+      "min": 0,
+      "max": 7,
+      "step": 1,
+      "default": 3,
+      "integer": true
+    },
+    {
+      "id": "amplitude",
+      "label": "刺激强度",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.8
+    },
+    {
+      "id": "diffusion",
+      "label": "扩散比例",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.35
+    },
+    {
+      "id": "retention",
+      "label": "每步保留比例",
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.97
+    }
+  ],
+  "actions": [
+    {
+      "id": "stimulate",
+      "label": "刺激所选格点"
+    },
+    {
+      "id": "advance",
+      "label": "推进一步"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "field",
+      "label": "活动分布"
+    },
+    {
+      "id": "total",
+      "label": "活动总量"
+    },
+    {
+      "id": "selected",
+      "label": "所选格点活动"
+    }
+  ],
+  "ui": {
+    "layout": "grid",
+    "items": [
+      {
+        "type": "field",
+        "id": "field",
+        "columns": 8,
+        "select": {
+          "x": "x",
+          "y": "y"
+        },
+        "range": [
+          0,
+          1
+        ],
+        "wide": true
+      },
+      {
+        "type": "action",
+        "id": "stimulate"
+      },
+      {
+        "type": "action",
+        "id": "advance"
+      },
+      {
+        "type": "parameter",
+        "id": "amplitude"
+      },
+      {
+        "type": "parameter",
+        "id": "diffusion"
+      },
+      {
+        "type": "parameter",
+        "id": "retention"
+      },
+      {
+        "type": "readout",
+        "id": "selected"
+      },
+      {
+        "type": "trace",
+        "id": "total"
+      }
+    ]
+  },
+  "program": {
+    "language": "workbench/1",
+    "source": "(fn nearby (previous index)\n  (let col (% index 8)\n    (let row (floor (/ index 8))\n      (let horizontal\n        (+ (at previous (+ (* row 8) (max 0 (- col 1))))\n           (at previous (+ (* row 8) (min 7 (+ col 1)))))\n        (let vertical\n          (+ (at previous (+ (* (max 0 (- row 1)) 8) col))\n             (at previous (+ (* (min 7 (+ row 1)) 8) col)))\n          (/ (+ horizontal vertical) 4))))))\n\n(state activation 64 (generate 64 i 0))\n(action stimulate\n  (activation (generate 64 i\n    (if (= i (+ x (* y 8)))\n      (min 1 (+ (at activation i) amplitude))\n      (at activation i)))))\n(action advance\n  (activation (generate 64 i\n    (* retention (+ (* (- 1 diffusion) (at activation i))\n                    (* diffusion (call nearby activation i)))))))\n\n(output field 64 activation)\n(output total (fold 64 0 i sum (+ sum (at activation i))))\n(output selected (at activation (+ x (* y 8))))\n"
+  }
+}

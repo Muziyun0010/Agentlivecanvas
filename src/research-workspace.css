@@ -1,0 +1,52 @@
+.research-note .note-description {
+  flex: 1;
+  min-height: 0;
+  max-height: var(--body-height);
+  overflow: hidden;
+  color: var(--node-muted);
+  font-size: var(--note-body);
+  line-height: var(--note-body-line);
+  overflow-wrap: anywhere;
+}
+
+.research-note .note-description[data-experiment="true"] {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.research-note .note-description.folded-text { visibility: hidden; }
+.canvas-context-menu { overflow: auto; }
+
+.canvas-group {
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+  pointer-events: none;
+}
+.canvas-group[data-collapsed="true"] { height: 38px !important; }
+.canvas-group-title {
+  position: absolute;
+  top: -25px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+}
+.canvas-group[data-collapsed="true"] .canvas-group-title { top: 6px; left: 9px; }
+.canvas-group-title button { padding: 0 3px; border: 0; background: transparent; color: var(--secondary); white-space: nowrap; font-size: 11px; }
+.canvas-group-title button:hover, .canvas-group-title button:focus-visible { color: var(--ink); }
+.canvas-group-title button:disabled { opacity: .7; }
+
+.collaboration-participant, .collaboration-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.collaboration-actions button[disabled] { opacity: .45; }
+.collaboration-focus { color: var(--secondary); font-size: 11px; }
+.peer-focus { color: var(--accent); pointer-events: none; font-size: 11px; white-space: nowrap; }
+.peer-focus.peer-active { color: var(--ink); font-weight: 600; border-block-end: 1px solid var(--accent); }
+
+.research-reading-brief { max-height: 9.5em; overflow: hidden; }
+.research-source-unavailable { color: var(--muted); }
+.appearance-options .inspect-value-line { margin-bottom: 12px; }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
+  animation-duration: .001ms !important;
+  transition-duration: .001ms !important;
+}

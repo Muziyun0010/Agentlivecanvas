@@ -1,0 +1,24 @@
+{
+  "name": "agentlivecanvas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.14.1" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:plugin": "node scripts/build-plugin.mjs",
+    "start": "node server.mjs",
+    "test": "node --test tests/project.test.mjs",
+    "test:canvas": "node --test tests/canvas.test.mjs tests/port.test.mjs",
+    "test:ui": "node scripts/rework-acceptance.mjs"
+  },
+  "dependencies": {
+    "@canvas-harness/core": "0.2.0",
+    "@canvas-harness/react": "0.2.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

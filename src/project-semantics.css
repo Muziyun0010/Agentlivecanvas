@@ -1,0 +1,38 @@
+.semantic-editor, .semantic-ir { display: grid; gap: 7px; min-width: 0; }
+.semantic-editor [data-freshness="expired"], .semantic-editor [data-freshness="basis-changed"], .semantic-error { color: var(--error); }
+.semantic-editor .semantic-action { justify-self: start; }
+.semantic-editor .inspect-value-line input[type="datetime-local"] { max-width: 69%; min-width: 0; }
+.semantic-text-label { display: grid; gap: 3px; color: var(--secondary); }
+.semantic-text-label textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--ink);
+  background: transparent;
+  resize: vertical;
+}
+.semantic-link-list h4 { margin: 3px 0 2px; font-size: 12px; font-weight: 600; }
+.semantic-experiments > summary { color: var(--glass-cyan); }
+.semantic-experiment-detail { display: grid; gap: 3px; padding-inline-start: 9px; }
+.semantic-experiment-selector { display: grid; gap: 3px; min-inline-size: 0; }
+.semantic-experiment-context { color: var(--muted); }
+.semantic-experiment-links { margin: 0; padding: 0; list-style: none; }
+.semantic-experiment-detail > .pane-actions { margin-block: 0; }
+.semantic-experiment-detail > .experiment-rerun { margin-block-start: 1px; }
+.semantic-ir details summary { color: var(--secondary); cursor: pointer; }
+.semantic-ir details :is(ul, dl) { display: grid; gap: 5px; margin: 4px 0 0 12px; }
+.semantic-ir code { font: 11px var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.semantic-ir :is(li, dd), .semantic-error { overflow-wrap: anywhere; }
+.semantic-observation { display: flex; align-items: baseline; gap: 3px 8px; flex-wrap: wrap; color: var(--muted); }
+.semantic-sdk-binding { padding-block: 3px; margin-inline-start: 10px; }
+.semantic-sdk-binding summary small { display: inline-block; margin-inline-start: 4px; color: var(--muted); }
+.semantic-sdk-binding [data-sdk-state='changed'] { color: var(--error); }
+.semantic-sdk-binding [data-sdk-state='current'] { color: var(--online); }
+.semantic-ir .semantic-sdk-binding dl { margin: 4px 0; }
+.semantic-sdk-binding dt { color: var(--muted); font-size: 11px; }
+.semantic-sdk-binding dd { margin: 0; white-space: pre-wrap; }
+.semantic-sdk-binding p { margin-block: 4px; }
+.semantic-sdk-evidence { display: grid; gap: 3px; justify-items: start; overflow-wrap: anywhere; }
+.semantic-sdk-evidence blockquote { margin: 4px 0; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); white-space: pre-wrap; }

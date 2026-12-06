@@ -1,0 +1,128 @@
+.workspace-pane {
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.pane-heading { display: grid; gap: 4px; margin-block-end: 13px; }
+.pane-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.pane-identity { min-inline-size: 0; }
+.pane-title h2 {
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 610;
+  line-height: 1.32;
+  letter-spacing: -.023em;
+}
+.pane-context { margin-block-start: 3px; color: var(--muted); font-size: 11px; }
+.pane-heading-actions { display: flex; flex: none; align-items: center; margin-block-start: -2px; margin-inline-end: -5px; }
+.pane-command {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 25px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--glass-cyan);
+  text-align: start;
+  line-height: inherit;
+}
+.pane-command > .ui-symbol { flex: none; align-self: center; }
+.pane-command[data-tone="muted"] { color: var(--muted); }
+.pane-command:not(:disabled):is(:hover, :focus-visible), .pane-command[aria-pressed="true"] { color: var(--scan-color); }
+.pane-actions { display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: baseline; margin-block: 6px; }
+.pane-form { display: grid; gap: 8px; min-inline-size: 0; margin-block: 7px 12px; }
+.pane-form label { display: grid; gap: 3px; min-inline-size: 0; }
+.pane-field, .pane-form :is(input:not([type="checkbox"], [type="radio"], [type="file"], .choice-form-value), textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 3px 0;
+  border: 0;
+  border-block-end: 1px solid var(--prism-seam, var(--line));
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.pane-form textarea { resize: vertical; }
+.pane-form .pane-actions { margin-block: 0; }
+.pane-form button[type="submit"] { justify-self: start; }
+.pane-section { margin-block: 13px; min-inline-size: 0; }
+.pane-section h3 { margin-block: 0 4px; color: var(--ink); font-size: 13px; font-weight: 590; }
+.pane-connection { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
+.pane-connection[data-connected="true"] .status-dot { color: var(--online); }
+.workspace-pane :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--accent); }
+.pane-fold { min-inline-size: 0; }
+.pane-fold summary { cursor: pointer; padding-block: 4px; }
+.pane-fold summary::marker { color: var(--muted); }
+.pane-fold summary:is(:hover, :focus-visible), .pane-fold[open] > summary { color: var(--ink); }
+.pane-fold :is(summary, dt, dd) { overflow-wrap: anywhere; }
+.pane-changes { display: grid; gap: 2px; }
+.pane-changes > li { display: flex; align-items: flex-start; gap: 7px; min-inline-size: 0; }
+.pane-changes input { flex: none; margin: 7px 0 0; }
+.pane-changes details { flex: 1; }
+.pane-change-type { color: var(--muted); font-size: 11px; }
+.pane-change-type[data-operation="add"] { color: var(--online); }
+.pane-change-type[data-operation="remove"] { color: var(--error); }
+.pane-changes dl { display: grid; gap: 7px; margin: 3px 0 8px 11px; }
+.pane-changes dt { color: var(--muted); font-size: 11px; }
+.pane-change-field { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.pane-change-field input { margin: 0; }
+.pane-change-field:has(:disabled) { cursor: default; }
+.pane-changes :is(del,ins) { display: block; padding-inline-start: 7px; border-inline-start: 1px solid currentColor; white-space: pre-wrap; }
+.pane-changes del { color: var(--error); text-decoration-thickness: 1px; }
+.pane-changes ins { color: var(--online); text-decoration: none; }
+.pane-alert { color: var(--error); }
+.branch-experiments { margin-block: 8px 13px; }
+.branch-structure { margin-block: 8px 13px; }
+.branch-structure-subject { display: grid; gap: 4px; margin-block: 6px 11px; color: var(--muted); }
+.branch-structure-subject .choice-control { min-inline-size: 0; inline-size: 100%; }
+.branch-structure-maps { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.branch-structure-side { min-inline-size: 0; margin: 0; }
+.branch-structure-side figcaption { display: flex; flex-direction: column; gap: 3px; }
+.branch-structure-side small { color: var(--muted); overflow-wrap: anywhere; }
+.canvas-structure-map { display: block; inline-size: 100%; margin-block: 5px; color: var(--secondary); }
+.canvas-structure-map polyline { fill: none; stroke: currentColor; opacity: .56; }
+.canvas-structure-map polyline[data-focus="true"] { stroke: var(--glass-cyan); opacity: .8; }
+.canvas-structure-map :is(rect, ellipse) { fill: var(--canvas); stroke: currentColor; }
+.canvas-structure-map :is([data-shared="true"], [data-drawing="frame"]) { stroke-dasharray: 2 2; }
+.canvas-structure-map [data-focus="true"] :is(rect, ellipse) { stroke: var(--glass-cyan); stroke-width: 1.65; }
+.branch-structure-name { color: var(--ink); overflow-wrap: anywhere; }
+.branch-structure-name small, .branch-structure-links small { display: block; }
+.branch-structure-links summary { color: var(--secondary); font-size: 11px; }
+.branch-structure-links ul { padding-inline-start: 10px; list-style: none; }
+.branch-structure-links li { margin-block-start: 4px; overflow-wrap: anywhere; }
+.branch-experiment-title, .branch-overview { margin-block: 4px 6px; }
+.branch-run-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-block: 8px 4px; }
+.branch-run-choice { display: grid; gap: 3px; min-inline-size: 0; }
+.branch-run-note { display: block; color: var(--muted); }
+.branch-compare-table {
+  inline-size: 100%;
+  margin-block: 6px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.branch-compare-table :is(th, td) {
+  padding: 4px 6px 4px 0;
+  border-block-end: 1px solid var(--prism-seam, var(--line));
+  text-align: start;
+  vertical-align: top;
+}
+.branch-compare-table tr > :first-child { inline-size: 28%; color: var(--muted); font-weight: 550; }
+.branch-compare-table :is(.branch-output-vector, .branch-compare-events) summary { padding: 0; }
+.branch-compare-events ol { padding-inline-start: 18px; }
+.branch-compare-conditions { margin-block: 8px; }
+.branch-trace { margin-block: 8px; }
+.branch-trace-axis { display: block; margin-block: 5px; color: var(--secondary); font-size: 11px; }
+.branch-trace-axis output { margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
+.branch-trace-axis .experiment-range { --experiment-accent: var(--accent); --experiment-line: var(--line); }
+.branch-trace-events { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 11px; }
+.branch-trace-events dt { color: var(--muted); }
+.branch-trace :is(td, dd, code) { overflow-wrap: anywhere; }
+.branch-trace tr[data-difference="true"] th { color: var(--ink); box-shadow: inset 0 -1px var(--accent); }
+.branch-project-list { margin-block: 9px; }
+.branch-merge-preview { margin-block: 11px; }
+.branch-merge-preview h4 { margin-block: 0 5px; color: var(--ink); font-size: 12px; }

@@ -1,0 +1,193 @@
+.research-note .note-review {
+  min-inline-size: 0; text-align: start; color: var(--note-review-ink);
+}
+
+.board-bottom {
+  position: absolute; z-index: 3; inset: auto 18px var(--toolbar-bottom); pointer-events: none;
+}
+.tool-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "help edit view"; align-items: center; gap: 3px 8px;
+}
+.toolbar, .tool-group, .view-tools, .zoom-controls { display: flex; align-items: center; }
+.toolbar { grid-area: edit; gap: 12px; justify-self: center; }
+.tool-group { gap: 2px; }
+.toolbar .symbol-action, .board-help .symbol-action, .view-tools .symbol-action { pointer-events: auto; }
+.toolbar .symbol-action { inline-size: 35px; }
+.view-tools { grid-area: view; justify-self: end; gap: 2px; }
+.view-tools > .symbol-action { inline-size: 32px; }
+.zoom-controls { margin-inline-start: 5px; }
+.zoom-controls .symbol-action { inline-size: 26px; block-size: 34px; }
+.zoom-controls .symbol-action:last-child { margin-inline-start: 4px; }
+.zoom-level {
+  min-inline-size: 38px; color: var(--secondary); font-size: 11px; text-align: center;
+  white-space: nowrap; text-shadow: 0 1px 4px var(--canvas);
+}
+.board-overview { position: absolute; z-index: 2; inset: auto 18px 65px auto; background: var(--surface); }
+.board-overview canvas { display: block; inline-size: 172px; block-size: 108px; cursor: crosshair; touch-action: none; }
+.board-overview-limit { display: none; position: absolute; inset: 0; place-items: center; color: var(--secondary); font-size: 11px; }
+.board-overview canvas[data-over-capacity] + .board-overview-limit { display: grid; }
+
+.draw-tools, .board-help { position: relative; }
+.draw-tools { display: inline-flex; }
+.toolbar .draw-tool-disclosure { inline-size: 24px; margin-inline-start: -4px; }
+.canvas-context-menu.drawing-menu {
+  inset: auto auto calc(100% + 5px) 0;
+  inline-size: 132px; max-inline-size: calc(100vw - 24px); max-block-size: min(300px, 55dvh);
+  pointer-events: auto;
+}
+.canvas-context-menu.drawing-menu button {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) 10px;
+  column-gap: 5px;
+  padding-inline: 7px;
+}
+.drawing-menu-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawing-menu-shortcut { text-align: end; }
+.canvas-context-menu.drawing-menu button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--scan-color) 12%, transparent);
+  color: var(--scan-color);
+}
+.drawing-options {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: var(--hud-bottom, 66px);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-inline-size: calc(100% - 12px);
+}
+.drawing-radius { display: flex; align-items: center; }
+.drawing-radius {
+  flex: none;
+  gap: 3px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 11px;
+}
+.drawing-radius input {
+  box-sizing: content-box;
+  inline-size: 3.5ch;
+  min-block-size: 25px;
+  padding: 0 2px;
+  border: 0;
+  border-block-end: 1px solid var(--prism-seam);
+  background: transparent;
+  color: var(--ink);
+  text-align: end;
+  font: 11px var(--mono);
+}
+.drawing-radius input:focus-visible { outline: 1px solid var(--scan-color); outline-offset: 1px; }
+.drawing-radius :last-child { font-family: var(--mono); }
+.drawing-colors {
+  position: absolute; inset-block-end: calc(100% + 5px); inset-inline-start: 50%; translate: -50% 0;
+  display: flex; align-items: center; inline-size: max-content; gap: 2px; pointer-events: auto;
+}
+.drawing-colors > :is(.drawing-color-choice, .symbol-action) {
+  display: grid; place-items: center; flex: none;
+  inline-size: clamp(19px, 4.7vw, 25px); block-size: 26px;
+}
+.drawing-colors > .symbol-action { margin-inline-end: 4px; }
+.drawing-color-choice { border: 0; padding: 0; background: transparent; }
+.drawing-stabilizer { display: flex; align-items: center; flex: none; gap: 5px; white-space: nowrap; color: var(--muted); font-size: 11px; }
+.drawing-stabilizer .choice-trigger { min-inline-size: 43px; min-block-size: 25px; padding-inline: 4px; }
+.drawing-color-choice > span {
+  display: block;
+  inline-size: 15px;
+  block-size: 13px;
+  border-radius: 1px;
+  background: var(--drawing-color);
+  box-shadow: 0 0 0 1px var(--prism-border);
+}
+.drawing-color-custom > span {
+  inline-size: 15px; block-size: 15px; border-radius: 50%;
+  background: conic-gradient(#cf8d9d 0 17%, #d5b28c 17% 34%, #9abcaa 34% 51%, #8fb9ce 51% 68%, #a3a0c4 68% 84%, #bd9ab9 84%);
+}
+.drawing-color-choice:is(:hover, :focus-visible, [aria-pressed="true"]) > span,
+.drawing-color-custom[aria-expanded="true"] > span { outline: 1px solid var(--scan-color); outline-offset: 3px; }
+.drawing-color-panel {
+  position: absolute;
+  inset-block-end: calc(100% + 5px);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  display: grid;
+  gap: 8px;
+  inline-size: min(224px, calc(100vw - 24px));
+  max-block-size: max(86px, calc(100dvh - var(--hud-bottom, 66px) - 106px));
+  padding: 9px 10px 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  border-inline-start: 1px solid var(--prism-border);
+  color: var(--secondary);
+  pointer-events: auto;
+}
+.drawing-color-plane, .drawing-color-hue { position: relative; touch-action: none; user-select: none; cursor: crosshair; }
+.drawing-color-plane {
+  min-block-size: 78px;
+  aspect-ratio: 8 / 5;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent),
+    hsl(var(--picker-hue) 100% 50%);
+}
+.drawing-color-hue {
+  block-size: 14px;
+  margin-block: 2px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.drawing-color-marker {
+  position: absolute;
+  inset-inline-start: var(--picker-s);
+  inset-block-start: var(--picker-v);
+  translate: -50% -50%;
+  inline-size: 11px;
+  block-size: 11px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--canvas);
+  pointer-events: none;
+}
+.drawing-color-hue .drawing-color-marker { inline-size: 4px; block-size: 16px; border-radius: 0; }
+.drawing-color-plane input[type="range"] { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; pointer-events: none; }
+.drawing-color-reading { display: none; position: absolute; inset: 5px auto auto 5px; padding: 2px 4px; background: var(--canvas); color: var(--ink); font-size: 10px; pointer-events: none; }
+.drawing-color-plane input:focus-visible + .drawing-color-reading { display: block; }
+.drawing-color-plane:has(input:focus-visible), .drawing-color-hue:focus-visible { outline: 1px solid var(--scan-color); outline-offset: 2px; }
+.drawing-color-presets { display: grid; gap: 2px; font-size: 11px; }
+.drawing-color-swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.drawing-color-swatches button { display: grid; place-items: center; min-inline-size: 0; block-size: 25px; cursor: pointer; }
+.drawing-color-swatches button[aria-pressed="true"] > span { outline-offset: 2px; }
+.drawing-color-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 5px; }
+.drawing-color-fields .symbol-action { inline-size: 24px; block-size: 27px; }
+.drawing-color-hex { display: flex; align-items: center; gap: 5px; font: 11px/1.4 var(--mono); }
+.drawing-color-hex input { inline-size: 8ch; border: 0; border-block-end: 1px solid var(--line); background: transparent; color: var(--ink); }
+.drawing-color-result { flex: none; inline-size: 10px; block-size: 10px; outline: 1px solid var(--prism-border); }
+.board-help { grid-area: help; justify-self: start; }
+.board-help .symbol-action { inline-size: 28px; }
+.board-help > div {
+  position: absolute; inset: auto auto calc(100% + 5px) 0;
+  inline-size: max-content; max-inline-size: min(280px, 84cqw);
+  padding: 8px 11px; background: var(--panel); border-inline-start: 1px solid var(--prism-border);
+  color: var(--secondary); font-size: 11px; line-height: 1.8; pointer-events: auto;
+}
+
+@container (max-width: 900px) {
+  .tool-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+@container (max-width: 720px) {
+  .tool-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "edit edit" "help view"; }
+  .board-overview { inset-block-end: 104px; }
+}
+@container (max-width: 470px) {
+  .board-bottom { inset-inline: 10px; }
+  .toolbar { gap: 7px; }
+  .tool-group { gap: 1px; }
+  .toolbar .symbol-action { inline-size: 30px; }
+  .view-tools > .symbol-action { inline-size: 28px; }
+  .board-overview { inset-inline-end: 10px; }
+}
+@container (max-width: 330px) {
+  .toolbar { max-inline-size: 100%; flex-wrap: wrap; justify-content: center; row-gap: 0; }
+  .board-overview { inset-block-end: 140px; }
+  .drawing-colors { inset-inline-start: auto; inset-inline-end: 0; translate: none; }
+}

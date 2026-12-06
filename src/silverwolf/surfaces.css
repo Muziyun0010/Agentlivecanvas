@@ -1,0 +1,203 @@
+:root {
+  --composer-expand-duration: 440ms;
+  --composer-collapse-duration: 340ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+}
+.thread-shell {
+  --avatar-width: 42px;
+  --turn-rail-width: 24px;
+  --turn-rail-edge: 4px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.thread-depth {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#thread-depth { position: absolute; }
+.thread-depth::before, .thread-depth::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.thread-depth::before {
+  background-image: var(--thread-shade);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.thread-depth::after {
+  opacity: var(--thread-noise-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+.thread-field, .aurora-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thread-depth::before, .thread-depth::after {
+    inset-block: -12px;
+    transform: translate3d(0, calc(-1 * var(--thread-depth, 0px)), 0);
+  }
+}
+.bubble p {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0;
+  padding: 9.5px 14px;
+  --bubble-border-width: 1px;
+  border-radius: 9px 24px 24px 24px;
+  corner-shape: superellipse(1.12);
+  background: var(--sw-bubble-bg);
+  border: var(--bubble-border-width) solid var(--border-1);
+  border-top-color: var(--bubble-cut);
+  box-shadow: var(--sw-bubble-inner), var(--bubble-depth);
+  transition: background .92s var(--ease-out), border-color .92s var(--ease-out), box-shadow .92s var(--ease-out);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.56;
+}
+.bubble p::before, .bubble p::after {
+  content: "";
+  position: absolute;
+  /* Paint both effects against the border box; the paragraph clips their inner edge. */
+  inset: calc(-1 * var(--bubble-border-width));
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+}
+.bubble p::before {
+  opacity: 0;
+  background:
+    radial-gradient(circle 135px at var(--foil-x, 50%) var(--foil-y, 50%),
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(146, 232, 255, 0.08) 38%,
+      transparent 74%),
+    linear-gradient(var(--foil-angle, 125deg),
+      transparent 18%,
+      rgba(104, 224, 255, 0.18) 36%,
+      rgba(196, 152, 255, 0.20) 49%,
+      rgba(255, 212, 168, 0.13) 60%,
+      rgba(118, 234, 224, 0.16) 71%,
+      transparent 86%);
+  mix-blend-mode: screen;
+  transition: opacity .26s var(--ease-out);
+}
+/* Hydrostatic underwater press caustic ripple emanating from exact click point */
+.bubble p::after {
+  opacity: var(--buoy-ripple-alpha, 0);
+  background:
+    radial-gradient(circle var(--buoy-ripple-r, 24px) at var(--press-x, 50%) var(--press-y, 50%),
+      rgba(232, 244, 255, .18) 0%,
+      rgba(202, 226, 248, .12) 44%,
+      rgba(232, 207, 166, .08) 70%,
+      transparent 100%);
+  mix-blend-mode: screen;
+}
+:root:not([data-theme="dark"]) .bubble p::after {
+  background:
+    radial-gradient(circle var(--buoy-ripple-r, 24px) at var(--press-x, 50%) var(--press-y, 50%),
+      rgba(62, 118, 168, .14) 0%,
+      rgba(166, 124, 82, .08) 62%,
+      transparent 100%);
+  mix-blend-mode: normal;
+}
+:root:not([data-theme="dark"]) .bubble p::before {
+  background:
+    radial-gradient(circle 130px at var(--foil-x, 50%) var(--foil-y, 50%),
+      rgba(255, 255, 255, 0.62) 0%,
+      rgba(146, 206, 255, 0.16) 40%,
+      transparent 74%),
+    linear-gradient(var(--foil-angle, 125deg),
+      transparent 20%,
+      rgba(56, 178, 246, 0.16) 38%,
+      rgba(154, 108, 246, 0.17) 51%,
+      rgba(242, 172, 124, 0.12) 62%,
+      rgba(62, 196, 216, 0.14) 73%,
+      transparent 88%);
+  mix-blend-mode: normal;
+}
+.bubble p[data-foil="true"]::before { opacity: 1; }
+/* Preserve the first bubble's signature asymmetric corner; soften subsequent stacked bubbles cleanly */
+.message.compact:not(.user) .bubble p {
+  border-radius: 19px 24px 24px 19px;
+}
+.user .bubble p {
+  border-radius: 24px 24px 9px 24px;
+  background: var(--user-bubble-bg);
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--border-1));
+  border-top-color: color-mix(in srgb, var(--accent) 34%, var(--bubble-cut));
+  box-shadow: var(--user-bubble-inner), var(--bubble-depth);
+}
+#child-thread .user .bubble p {
+  background: var(--sw-bubble-bg);
+  border-color: var(--border-1);
+  border-top-color: var(--bubble-cut);
+  box-shadow: var(--sw-bubble-inner), var(--bubble-depth);
+}
+.message.user.compact .bubble p {
+  border-radius: 24px 19px 19px 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bubble p[data-buoy="true"],
+  .codex-approval-head[data-buoy="true"],
+  .codex-approval-description[data-buoy="true"],
+  .codex-request:not(.codex-approval)[data-buoy="true"] {
+    transform:
+      perspective(640px)
+      translate3d(0, calc(var(--buoy-z, 0) * .55px), calc(var(--buoy-z, 0) * -3.2px))
+      rotateX(var(--buoy-rx, 0deg))
+      rotateY(var(--buoy-ry, 0deg));
+    filter: brightness(calc(1 - var(--buoy-z, 0) * .016));
+  }
+}
+.composer-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
+  padding: 8px 9px 7px;
+  border-radius: 14px;
+  background-color: var(--composer-bg);
+  border: 1px solid var(--opal-border);
+  box-shadow: var(--composer-sh);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer-card {
+    transition: border-color .18s ease, box-shadow .18s ease;
+  }
+}
+.composer-card:focus-within:not([data-fluid]) {
+  box-shadow: 0 0 0 1px var(--composer-focus-halo), var(--composer-sh);
+}
+.composer-card[data-fluid] {
+  border-color: transparent;
+}
+.composer-fluid {
+  --fluid-outset: 13px;
+  position: absolute;
+  top: calc(-1 * var(--fluid-outset));
+  left: calc(-1 * var(--fluid-outset));
+  width: calc(100% + 2 * var(--fluid-outset));
+  height: calc(100% + 2 * var(--fluid-outset));
+  pointer-events: none;
+  z-index: 0;
+}
+#input, .composer-bar, .reply-preview, .attachment-list {
+  position: relative;
+  z-index: 1;
+}

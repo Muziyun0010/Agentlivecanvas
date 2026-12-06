@@ -1,0 +1,100 @@
+{
+  "version": 4,
+  "presentation": {
+    "name": "32 单元活动传播",
+    "instructions": "在活动图上选取起点。施加种子刺激会激活从起点开始的四个相邻单元。推进数次后，比较沿环传播的活动与总量。"
+  },
+  "parameters": [
+    {
+      "id": "seed",
+      "label": "随机种子",
+      "min": 0,
+      "max": 99,
+      "step": 1,
+      "default": 12
+    },
+    {
+      "id": "target",
+      "label": "刺激起点",
+      "min": 0,
+      "max": 31,
+      "step": 1,
+      "default": 0,
+      "integer": true
+    },
+    {
+      "id": "mixing",
+      "label": "传播比例",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.25
+    },
+    {
+      "id": "ticks",
+      "label": "每次推进步数",
+      "min": 1,
+      "max": 16,
+      "step": 1,
+      "default": 4
+    }
+  ],
+  "actions": [
+    {
+      "id": "pulse",
+      "label": "施加种子刺激"
+    },
+    {
+      "id": "advance",
+      "label": "推进活动"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "units",
+      "label": "各单元活动"
+    },
+    {
+      "id": "total",
+      "label": "总活动"
+    }
+  ],
+  "ui": {
+    "layout": "stack",
+    "items": [
+      {
+        "type": "parameter",
+        "id": "seed"
+      },
+      {
+        "type": "parameter",
+        "id": "mixing"
+      },
+      {
+        "type": "parameter",
+        "id": "ticks"
+      },
+      {
+        "type": "action",
+        "id": "pulse"
+      },
+      {
+        "type": "action",
+        "id": "advance"
+      },
+      {
+        "type": "vector",
+        "id": "units",
+        "select": "target"
+      },
+      {
+        "type": "trace",
+        "id": "total"
+      }
+    ]
+  },
+  "program": {
+    "language": "workbench/1",
+    "source": "(fn propagate (previous ratio)\n  (let size (length previous)\n    (generate size i\n      (+ (* (- 1 ratio) (at previous i))\n         (* ratio (at previous (% (+ i (- size 1)) size)))))))\n\n(state activity 32 (generate 32 i 0))\n(action pulse\n  (activity (generate 32 i (if (< (% (+ i (- 32 target)) 32) 4) (random seed i) 0))))\n(action advance\n  (activity (fold ticks activity i current (call propagate current mixing))))\n\n(output units 32 activity)\n(output total (fold (length activity) 0 i total (+ total (at activity i))))\n"
+  }
+}

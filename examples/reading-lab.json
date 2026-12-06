@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "reading-lab",
+  "title": "长文阅读实验",
+  "outline": {
+    "title": "区分阅读中断后的两种恢复困难",
+    "text": "研究人在何时失去阅读线索。区分找回阅读位置与恢复上下文，为后续设计建立可验证的证据。\n\n本轮使用同一篇长文和纸面原型，记录匿名观察及原话。由[研究问题](object:research-question)进入画板中的工作。"
+  },
+  "nodes": [
+    {"id":"research-question","parentId":null,"kind":"question","stable":false,"text":"人在何时失去阅读线索？\n区分两种情形：回到文章时找不到位置，以及记得位置却忘了上下文。"},
+    {"id":"observation-space","parentId":null,"kind":"note","stable":false,"text":"观察记录\n先记录具体行为和原话，再给现象起名字。"},
+    {"id":"constraints","parentId":null,"kind":"decision","stable":true,"text":"本轮采用纸面原型\n材料统一为同一篇长文。所有记录只使用匿名编号，并保留原始问题。"},
+    {"id":"prototype-ir","parentId":null,"kind":"ir","stable":false,"text":"阅读恢复流程\n打开文档 → 定位上次位置 → 恢复上下文 → 继续阅读。"},
+    {"id":"observation-template","parentId":"observation-space","kind":"note","stable":false,"text":"观察模板\n记录中断原因、返回时的第一个动作和恢复所需时间。"},
+    {"id":"observation-source","parentId":"observation-space","kind":"question","stable":false,"text":"怎样验证回忆已恢复？\n请参与者用一句话复述中断前正在解决的问题。"}
+  ],
+  "positions": [
+    {"id":"research-question","x":-334,"y":-217,"w":284,"h":164,"angle":0,"z":1},
+    {"id":"observation-space","x":56,"y":-177,"w":266,"h":158,"angle":0,"z":2},
+    {"id":"constraints","x":-336,"y":101,"w":248,"h":108,"angle":0,"z":3},
+    {"id":"prototype-ir","x":59,"y":104,"w":270,"h":152,"angle":0,"z":4},
+    {"id":"observation-template","x":-318,"y":-98,"w":270,"h":162,"angle":0,"z":5},
+    {"id":"observation-source","x":62,"y":1,"w":270,"h":158,"angle":0,"z":6}
+  ],
+  "relations": [
+    {"id":"question-to-observations","from":"research-question","to":"observation-space","label":"观察"},
+    {"id":"observations-to-prototype","from":"observation-space","to":"prototype-ir","label":"输入"},
+    {"id":"constraints-to-prototype","from":"constraints","to":"prototype-ir","label":"约束"},
+    {"id":"template-to-evidence","from":"observation-template","to":"observation-source","label":"待验证"}
+  ],
+  "messages": []
+}

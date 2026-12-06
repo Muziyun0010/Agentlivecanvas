@@ -1,0 +1,36 @@
+.viewport [data-canvas-host][data-drawing-pointer="overlay"],
+.viewport [data-canvas-host][data-drawing-pointer="overlay"] :where(*) { cursor: none !important; }
+.viewport [data-canvas-host][data-drawing-pointer="text"],
+.viewport [data-canvas-host][data-drawing-pointer="text"] :where(*) { cursor: text !important; }
+
+.drawing-cursor {
+  position: absolute; inset: 0 auto auto 0; z-index: 2;
+  inline-size: 0; block-size: 0; pointer-events: none;
+  color: var(--scan-color);
+  filter: drop-shadow(0 0 1px var(--canvas)) drop-shadow(0 0 1px var(--canvas));
+}
+.drawing-cursor > i { display: none; position: absolute; }
+.drawing-cursor[data-kind] .drawing-cursor-target { display: block; inset: -5px -5px auto auto; width: 10px; height: 10px; }
+.drawing-cursor-target::before, .drawing-cursor-target::after { content: ''; position: absolute; background: currentColor; }
+.drawing-cursor-target::before { inset: 4.5px 0 auto; height: 1px; }
+.drawing-cursor-target::after { inset: 0 auto 0 4.5px; width: 1px; }
+.drawing-cursor:is([data-kind="ink"], [data-kind="eraser"]) .drawing-cursor-ring {
+  display: block; position: absolute; inset: 0 auto auto 0; transform: translate(-50%, -50%);
+  inline-size: var(--drawing-cursor-diameter); block-size: var(--drawing-cursor-diameter);
+  border: 1px solid currentColor; border-radius: 50%;
+}
+.drawing-cursor[data-kind="eraser"] .drawing-cursor-ring { border-style: dashed; }
+.drawing-cursor:is([data-kind="ink"], [data-kind="eraser"]) .drawing-cursor-target {
+  width: 2px; height: 2px; inset: -1px -1px auto auto; border-radius: 50%; background: currentColor;
+}
+.drawing-cursor:is([data-kind="ink"], [data-kind="eraser"]) .drawing-cursor-target::before,
+.drawing-cursor:is([data-kind="ink"], [data-kind="eraser"]) .drawing-cursor-target::after { content: none; }
+.drawing-cursor[data-kind="path"] [data-cursor-glyph="path"],
+.drawing-cursor[data-kind="bucket"] [data-cursor-glyph="bucket"],
+.drawing-cursor[data-kind="rect"] [data-cursor-glyph="rect"],
+.drawing-cursor[data-kind="ellipse"] [data-cursor-glyph="ellipse"],
+.drawing-cursor[data-kind="frame"] [data-cursor-glyph="frame"] { display: block; inset: -17px auto auto 6px; }
+.drawing-cursor[data-kind="eyedropper"] .drawing-cursor-target { display: none; }
+/* Align the rotated nozzle tip with the exact sampling point. */
+.drawing-cursor[data-kind="eyedropper"] [data-cursor-glyph="eyedropper"] { display: block; inset: -13.1px auto auto -2.9px; }
+[data-cursor-glyph="eyedropper"] .ui-symbol { display: block; }

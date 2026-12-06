@@ -1,0 +1,17 @@
+.repository-excerpt ol {
+  position: relative;
+  max-block-size: 16rem;
+  margin: 4px 0 8px;
+  padding-inline-start: 2.2em;
+  overflow: auto;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+}
+.repository-excerpt li { padding: 1px 4px; }
+.repository-excerpt li::marker { color: var(--muted); }
+.repository-excerpt li[data-focus="true"] { color: var(--scan-color); }
+.repository-excerpt code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.repository-location-picker { margin-block: 5px 10px; }
+.repository-location-picker label { display: grid; gap: 3px; margin-block: 6px; }
+.repository-location-picker .choice-control { min-inline-size: 0; inline-size: 100%; }

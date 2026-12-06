@@ -1,0 +1,17 @@
+.json-value-editor { display: grid; min-width: 0; font-size: 12px; }
+.json-value-editor textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 112px;
+  height: 156px;
+  margin: 5px 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 11px var(--mono);
+  resize: vertical;
+  tab-size: 2;
+}

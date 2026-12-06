@@ -1,0 +1,41 @@
+{
+  "version": 4,
+  "presentation": {
+    "name": "延迟反馈归因",
+    "instructions": "因果事件发生在第 0 步。推进 3 步后加入等幅干扰，再推进 2 步。依次点击四种反馈，比较因果事件和干扰获得的写入量。每次反馈单独计算写入量，时间与资格迹保持不变。匹配与错配使用已给定的活动来源。"
+  },
+  "parameters": [],
+  "actions": [
+    { "id": "advance", "label": "推进一步" },
+    { "id": "distractor", "label": "加入一次干扰" },
+    { "id": "timing", "label": "仅按时间归因" },
+    { "id": "matched", "label": "反馈来源匹配" },
+    { "id": "missing", "label": "反馈来源缺失" },
+    { "id": "mismatched", "label": "反馈来源错配" }
+  ],
+  "outputs": [
+    { "id": "clock", "label": "当前时间", "unit": "步" },
+    { "id": "causalEligibility", "label": "因果事件资格迹" },
+    { "id": "distractorEligibility", "label": "干扰事件资格迹" },
+    { "id": "credit", "label": "本次写入量（因果、干扰）" }
+  ],
+  "ui": {
+    "layout": "grid",
+    "items": [
+      { "type": "readout", "id": "clock", "wide": true },
+      { "type": "action", "id": "advance" },
+      { "type": "action", "id": "distractor" },
+      { "type": "plot", "id": "eligibility", "label": "反馈前的写入资格", "geometry": "line",
+        "x": "clock", "series": ["causalEligibility", "distractorEligibility"] },
+      { "type": "action", "id": "timing" },
+      { "type": "action", "id": "matched" },
+      { "type": "action", "id": "missing" },
+      { "type": "action", "id": "mismatched" },
+      { "type": "vector", "id": "credit" }
+    ]
+  },
+  "program": {
+    "language": "workbench/1",
+    "source": "; 人工个体 docs/research/2026-12-06-shell-stage-2.md · 资格迹解决时间距离，但不能自动解决因果归因\n; 单位脉冲、单位正反馈、时间常数 5 步。E(t+1) = lambda * E(t)，lambda 取 exp(-1/5) 的固定近似。\n; 两个实例的位置已给定：分量 0 为因果事件，分量 1 为干扰。每次反馈求对应条件下的写入量。\n(fn decay (trace) (* 0.8187307530779818 trace))\n(fn credits (causal unrelated) (generate 2 index (if (= index 0) causal unrelated)))\n\n(state elapsed 0)\n(state causalTrace 1)\n(state distractorTrace 0)\n(state distractorSeen 0)\n(state writeback 2 (call credits 0 0))\n\n(action advance\n  (elapsed (+ elapsed 1))\n  (causalTrace (call decay causalTrace))\n  (distractorTrace (call decay distractorTrace)))\n(action distractor\n  (distractorTrace (if distractorSeen distractorTrace 1))\n  (distractorSeen 1))\n(action timing (writeback (call credits causalTrace distractorTrace)))\n(action matched (writeback (call credits causalTrace 0)))\n(action missing (writeback (call credits 0 0)))\n(action mismatched (writeback (call credits 0 distractorTrace)))\n\n(output clock elapsed)\n(output causalEligibility causalTrace)\n(output distractorEligibility distractorTrace)\n(output credit 2 writeback)\n"
+  }
+}

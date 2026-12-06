@@ -1,0 +1,119 @@
+/* Content-first node skins. Visual sockets and connections share the
+   deformable contour; the project stores their logical coordinates. */
+.research-note {
+  color: var(--node-ink); background: transparent; border-radius: 9px;
+  --node-press: 0;
+}
+.research-note::before { content: none; }
+.node-skin { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; pointer-events: none; }
+.node-outline {
+  fill: var(--node-surface);
+  stroke: color-mix(in srgb, var(--node-ink) 20%, var(--node-surface));
+  stroke-width: 1;
+  transition: stroke 150ms var(--ease), fill 160ms var(--ease);
+}
+.research-note:is(:hover,:focus-within) .node-outline {
+  stroke: color-mix(in srgb,var(--node-ink) 40%,var(--node-surface));
+}
+.research-note[data-selected="true"] .node-outline { stroke: var(--accent); stroke-width: 1.45; }
+.research-note[data-snap] .node-outline { stroke: var(--accent); stroke-width: 2; }
+.research-note h2 { color: var(--node-ink); letter-spacing: -.018em; font-weight: 650; }
+.research-note p { color: var(--node-muted); }
+.research-note .note-meta { gap: 8px; }
+.research-note .note-type { color: var(--node-muted); letter-spacing: .03em; }
+.research-note .card-control { color: var(--node-muted); }
+.research-note .card-control:hover { color: var(--node-ink); background: color-mix(in srgb,var(--node-ink) 8%,transparent); }
+.kind-symbol { display: inline-block; flex: none; width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 2px; }
+[data-kind="question"] .kind-symbol { border-radius: 50%; }
+[data-kind="evidence"] .kind-symbol { border-radius: 0; border-left: 3px solid currentColor; }
+[data-kind="decision"] .kind-symbol { transform: rotate(45deg) scale(.8); border-radius: 0; }
+:is([data-kind="suggestion"] .kind-symbol, .kind-symbol[data-kind="suggestion"]) {
+  transform: translateX(-1px) rotate(45deg) scale(.8);
+  border-width: 1px 1px 0 0;
+  border-radius: 0;
+}
+[data-kind="ir"] .kind-symbol { border-radius: 0; border-block-width: 2px; }
+.note-kind { gap: 5px; }
+.note-actions { flex: none; }
+.note-actions .node-icon { width: 20px; height: 20px; padding: 2px; }
+.node-icon svg,.space-action svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.node-icon svg circle { fill: currentColor; stroke: none; }
+.note-port-count { display: flex; align-items: center; gap: 5px; color: var(--node-muted); font: 10px/1 var(--mono); opacity: .75; }
+.note-port-count i { width: 12px; height: 7px; border-inline: 2px solid currentColor; border-block: 1px solid currentColor; }
+.note-port-count span { opacity: .5; }
+.note-foot [data-populated="true"] { color: var(--node-muted); }
+.note-properties { color: var(--ink); }
+.research-note .note-properties .card-control { color: var(--secondary); }
+.research-note .port { width: 21px; height: 21px; }
+.port-name {
+  position: absolute; color: var(--ink); font: 10px/1.2 var(--sans);
+  padding: 2px 4px; border-radius: 3px; background: var(--panel);
+  max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  pointer-events: none;
+}
+[data-port-side="left"] .port-name { right: 16px; top: 4px; }
+[data-port-side="right"] .port-name { left: 16px; top: 4px; }
+[data-port-side="top"] .port-name { bottom: 16px; left: 50%; transform: translateX(-50%); }
+[data-port-side="bottom"] .port-name { top: 16px; left: 50%; transform: translateX(-50%); }
+.canvas-context-menu {
+  position: absolute; width: 212px; max-width: calc(100% - 12px); max-height: calc(100% - 12px);
+  overflow: auto; z-index: 15; background: var(--surface); border: 1px solid var(--line);
+  padding: 5px; border-radius: 7px; box-shadow: 0 6px 24px #00000018; color: var(--ink);
+}
+.canvas-context-menu button { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-radius: 3px; background: transparent; padding: 7px 8px; font-size: 12px; }
+.canvas-context-menu button:hover:enabled { background: var(--hover); }
+.canvas-context-menu small { color: var(--muted); font: 10px var(--mono); white-space: nowrap; }
+.menu-caption { padding: 5px 8px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-divider { height: 1px; background: var(--line); margin: 3px 4px; }
+@media (hover:none) { .research-note[data-selected="true"] .note-actions { opacity: 1; pointer-events: auto; } }
+
+/* The canvas remains the deepest layer. Controls share the workspace palette. */
+:root { --panel-width: clamp(270px, 24vw, 348px); --toolbar-bottom: 18px; }
+.drawer-heading { min-height: 46px; }
+.canvas-context-menu { padding: 6px; }
+.canvas-context-menu button { border-radius: 5px; padding-block: 8px; }
+.research-note { border-radius: var(--note-radius); }
+.node-skin { filter: drop-shadow(0 5px 7px #0005); }
+.node-outline {
+  fill: var(--node-surface); stroke: color-mix(in srgb,var(--node-accent) 31%,var(--node-surface));
+  stroke-width: 1.15;
+}
+.research-note:is(:hover,:focus-within) .node-outline {
+  fill: var(--node-surface);
+  stroke: color-mix(in srgb,var(--node-accent) 31%,var(--node-surface));
+}
+.research-note:hover .node-outline {
+  fill: color-mix(in srgb,var(--node-surface) 95%,var(--node-ink));
+  stroke: color-mix(in srgb,var(--node-accent) 55%,var(--node-surface));
+}
+.research-note[data-selected="true"] .node-outline {
+  stroke: color-mix(in srgb,var(--node-accent) 78%,var(--scan-color));
+  stroke-width: 1.55;
+}
+.research-note[data-snap] .node-outline { stroke: color-mix(in srgb,var(--accent) 85%,var(--node-surface)); }
+.research-note .note-actions { opacity:0; pointer-events:none; }
+.research-note:is(:hover,:has(:focus-visible)) .note-actions { opacity:1; pointer-events:auto; }
+@media (hover:none) { .research-note[data-selected="true"] .note-actions { opacity:1; pointer-events:auto; } }
+.research-note .note-meta { position: relative; }
+.note-meta::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 1px;
+  background: color-mix(in srgb,var(--node-accent) 20%,transparent); pointer-events: none;
+}
+.research-note .note-kind { color: var(--node-accent); letter-spacing: .055em; }
+.kind-symbol { width: 9px; height: 9px; border-color: currentColor; }
+.research-note h2 { font-weight: 660; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--title-lines,1); white-space: normal; overflow-wrap:anywhere; }
+.research-note p { opacity:1; }
+.note-foot { gap: 8px; }
+.note-tags { display: flex; flex: 1; min-width: 0; gap: 7px; overflow: hidden; white-space: nowrap; color: var(--node-accent); font-size: 10px; }
+.note-tags span { overflow: hidden; text-overflow: ellipsis; }
+.note-foot .more-text { opacity: .9; pointer-events: auto; margin-left: auto; color: var(--node-accent); }
+.research-note .note-foot [data-populated="true"] { color: var(--node-accent); }
+.research-note .port { opacity: 1; pointer-events: auto; width: 20px; height: 20px; }
+.port-name { opacity: 0; background: var(--panel); color: var(--ink); border: 1px solid var(--card-line); padding: 4px 6px; transition: opacity 100ms; }
+.research-note:is(:hover,[data-selected="true"]) .port:hover .port-name,[data-linking] .port-name { opacity: 1; }
+.edge-actions { background: var(--panel); border-color: var(--card-line); border-radius: 0; }
+.note-properties { background: var(--surface); box-shadow: 0 5px 20px #0006; }
+.toast { box-shadow: 0 6px 20px #0006; }
+.viewport [data-canvas-host]:focus-visible { outline:1px solid var(--card-line) !important; }
+.message-author { color:var(--secondary);font-weight:600; }
+.message.silverwolf .message-author { color:var(--accent); }

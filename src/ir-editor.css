@@ -1,0 +1,33 @@
+.ir-edit, .ir-edit fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+}
+.ir-edit fieldset { margin: 0; padding: 0; border: 0; }
+.ir-edit label { display: grid; gap: 3px; min-inline-size: 0; color: var(--secondary); }
+.ir-edit :is(input:not([type='file'], [type='checkbox']), textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 3px 0;
+  border: 0;
+  border-block-end: 1px solid var(--prism-seam, var(--line));
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.ir-edit .choice-control { inline-size: 100%; min-inline-size: 0; }
+.ir-edit textarea { resize: vertical; }
+.ir-edit textarea[spellcheck='false'] { font: 11px/1.55 var(--mono); }
+.ir-edit-section { border-block-end: 1px solid var(--prism-seam, var(--line)); padding-block-end: 3px; }
+.ir-edit-section .ir-edit-list { display: grid; gap: 6px; }
+.ir-edit-row { display: grid; gap: 5px; padding-block: 7px; }
+.ir-edit-row + .ir-edit-row { border-block-start: 1px solid var(--prism-seam, var(--line)); }
+.ir-edit-row .ir-remove-row { justify-self: start; }
+.ir-edit-inline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ir-edit-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; }
+.ir-edit .ir-remove-row { color: var(--muted); }
+.ir-edit .ir-remove-row:hover:enabled { color: var(--error); }
+.ir-edit p { margin: 0; }
+.ir-edit :is(.ir-binding-contract, .ir-binding-picker) > .ir-edit-list { padding: 4px 0 6px 8px; border-inline-start: 1px solid var(--prism-seam, var(--line)); }
+.ir-binding-picker .inspect-text-action { justify-self: start; }

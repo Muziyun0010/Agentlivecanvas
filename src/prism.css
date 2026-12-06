@@ -1,0 +1,152 @@
+/* The canvas is the darkest plane. Menus and editors use the same surface
+ * hierarchy as the panels. Optical highlights follow interaction. */
+:root {
+  --prism-border:var(--card-line);
+  --prism-seam:var(--line);
+  --prism-depth:0 10px 22px -10px #0009,0 3px 9px -5px #0008;
+  --prism-control:6px;
+  --ease:cubic-bezier(.2,.72,.25,1);
+  --panel-width:clamp(286px,24vw,360px);
+}
+.app { background:var(--canvas); }
+.drawer-heading svg { width:15px;height:15px; }
+.viewport {
+  background:radial-gradient(ellipse 76% 64% at 50% 42%,#070a12 0%,#04050a 56%,#020306 100%);
+}
+.viewport [data-canvas-host] { background:transparent!important; }
+.viewport[data-edge-hover="true"][data-hand="false"] [data-canvas-host]:not([data-drawing-pointer]) { cursor:pointer!important; }
+.viewport[data-edge-hover="true"] .research-note { cursor:grab; }
+.plain,.quiet,.primary,.card-control { border-radius:var(--prism-control); }
+.plain:focus-visible,.quiet:focus-visible,.primary:focus-visible,.card-control:focus-visible { outline:1px solid var(--glass-cyan);outline-offset:2px; }
+.plain:hover:enabled,.quiet:hover:enabled,.card-control:hover:enabled { background:var(--hover);color:var(--ink); }
+.plain[aria-pressed="true"],.plain[aria-expanded="true"],.card-control[aria-expanded="true"] { color:var(--scan-color);background:var(--selection); }
+.quiet { color:var(--secondary); }
+.primary { color:var(--glass-cyan);font-weight:620; }
+.primary:hover:enabled { color:var(--scan-color);background:var(--selection); }
+
+/* Persistent and transient surfaces have different depth, shared controls. */
+.canvas-context-menu,.note-properties,.toast {
+  border:1px solid var(--prism-border);background:var(--surface);border-radius:0;
+  box-shadow:var(--prism-depth);
+}
+.drawer-heading { min-height:43px;padding:8px 12px 8px 16px;border-color:var(--prism-seam); }
+.drawer-heading h2 { display:flex;align-items:center;gap:7px;color:var(--ink);font-size:12px;font-weight:620;letter-spacing:.02em; }
+.drawer-heading h2 svg { color:var(--glass-cyan); }
+.panel-icon-button { width:25px;min-height:26px;color:var(--muted); }
+.canvas-context-menu { padding:5px; border-radius:0; background:var(--panel); }
+.canvas-context-menu button { min-height:30px;border-radius:0;padding:6px 9px; }
+.canvas-context-menu button:is(:hover,:focus-visible):enabled { background:var(--hover);color:var(--scan-color); }
+.menu-caption { color:var(--glass-cyan);padding:7px 9px 5px; }
+.menu-divider { background:var(--prism-seam); }
+.note-properties { padding:5px; }
+.note-properties .card-control { min-height:26px; }
+.viewport .canvas-editor { background:var(--panel)!important;border:1px solid var(--edge)!important;box-shadow:var(--prism-depth); }
+
+/* View inscriptions: no housing, no perimeter, no decorative button.
+ * All action glyphs share a visual baseline and a full invisible hit area.
+ * Brightness and an optical core indicate interaction, never a filled tile. */
+.symbol-action {
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  flex:none;width:34px;height:36px;padding:0;gap:5px;
+  border:0;border-radius:0;background:none;box-shadow:none;color:var(--muted);
+  cursor:pointer;touch-action:manipulation;
+  transition:color 150ms var(--ease),opacity 150ms var(--ease);
+}
+.symbol-action .ui-symbol {
+  display:block;flex:none;overflow:visible;
+  transition:filter 160ms var(--ease),transform 160ms var(--ease);
+}
+.symbol-action:not(:disabled):is(:hover,:focus-visible),
+.symbol-action[aria-pressed="true"],.symbol-action[aria-expanded="true"] {
+  color:var(--scan-color);background:none;box-shadow:none;
+}
+.symbol-action:not(:disabled):is(:hover,:focus-visible) .ui-symbol,
+.symbol-action[aria-pressed="true"] .ui-symbol,.symbol-action[aria-expanded="true"] .ui-symbol {
+  filter:drop-shadow(0 0 3px color-mix(in srgb,var(--scan-color) 28%,transparent));
+}
+.symbol-action[aria-pressed="true"]::after {
+  content:"";position:absolute;bottom:1px;left:calc(50% - 3px);width:6px;height:1.5px;
+  background:var(--scan-color);border-radius:1px;
+  pointer-events:none;
+}
+.symbol-action:not(:disabled):active .ui-symbol { transform:scale(.91); }
+.symbol-action:focus-visible { outline:none; }
+.symbol-action:focus-visible::before {
+  content:"";position:absolute;inset:auto 7px 0;height:1px;
+  background:var(--glass-cyan);
+}
+.symbol-action:disabled { opacity:.25; }
+.symbol-action.delete-tool:not(:disabled):hover { color:var(--error); }
+.symbol-action.delete-tool:not(:disabled):hover .ui-symbol { filter:none; }
+.research-note .card-control,.research-note .card-control:is(:hover,[aria-expanded="true"]),
+.research-note .card-control:focus-visible {
+  background:none;border:0;box-shadow:none;border-radius:0;
+}
+.research-note .card-control:not(:disabled):is(:hover,:focus-visible),
+.research-note .card-control[aria-expanded="true"] {
+  color:var(--scan-color);
+}
+.viewport .canvas-editor.edge-label-editor {
+  background:transparent!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;padding:2px 0!important;
+}
+.viewport .edge-label-editor textarea {
+  background:transparent!important;border:0!important;border-bottom:1px solid var(--glass-cyan)!important;
+  border-radius:0!important;text-align:center!important;color:var(--scan-color)!important;
+  text-shadow:0 1px 3px var(--canvas)!important;box-shadow:none!important;
+  font:500 12px/18px var(--sans)!important;min-height:22px!important;padding:0 3px!important;
+}
+
+/* One optical silhouette; every SVG path is driven by the same fluid
+ * geometry, and the Canvas fallback uses prism.mjs's identical palette. */
+.research-note {
+  --node-focus:0;
+  color:var(--node-ink);background:transparent;border-radius:var(--note-radius);
+}
+.research-note::before { content:none; }
+.node-skin { position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:-1;pointer-events:none;filter:drop-shadow(0 7px 8px #0006); }
+.research-note .node-outline { stroke:none;stroke-width:0;transition:none; }
+.node-skin [data-node-contour] { pointer-events:none; }
+.node-rim { stroke-width:1; }
+.node-sink { opacity:var(--node-sink-opacity,0); }
+.node-foil { opacity:var(--node-foil-opacity,0); }
+.node-press { opacity:var(--node-press-opacity,0); }
+.node-focus { stroke-width:1.3;opacity:var(--node-focus);transition:opacity 180ms var(--ease); }
+.research-note[data-selected="true"],.research-note[data-snap] { --node-focus:.96; }
+.research-note[data-snap] { --node-focus:1; }
+.research-note .note-meta::after { display:none; }
+.research-note .note-meta { gap:7px; }
+.research-note .note-kind { gap:6px;letter-spacing:.02em;font-weight:600;color:var(--node-accent); }
+.kind-symbol { width:7px;height:7px; }
+.research-note .note-actions .node-icon { width:21px;height:21px;border-radius:5px;color:var(--node-muted); }
+.research-note .note-actions .node-icon:hover { color:var(--node-ink); }
+.research-note h2 { font-weight:620;letter-spacing:-.018em; }
+.research-note .note-description { opacity:1; }
+.research-note .note-tags { color:var(--node-muted); }
+.research-note .note-tags span { color:var(--node-accent);opacity:.82; }
+.note-foot .space-action { border-radius:5px; }
+.note-foot .space-action:hover { color:var(--node-ink); }
+
+/* The node outline is the visible socket. Keep its pointer target generous. */
+.research-note .port,.port.lod-port { width:21px;height:21px; }
+.port-name { background:none;border:0;border-radius:0;box-shadow:none;color:var(--scan-color);text-shadow:0 1px 4px var(--canvas); }
+
+.local-banner { background:var(--panel);border-color:var(--prism-seam);padding:7px 12px;font-size:10px; }
+.thread-viewport { padding-inline:13px; }
+.message { border:0;padding:9px 0 4px; }
+.message-header { padding:0 4px 3px;gap:6px;font-size:10px; }
+.message .bubble { display:flex; }
+.message.user .bubble { justify-content:flex-end; }
+.context-chips { gap:4px;margin:5px 0; }
+.chip { padding:2px 6px;border:1px solid var(--prism-seam);background:var(--surface);border-radius:0;color:var(--glass-cyan); }
+.composer-card { padding:8px 9px 6px;background:var(--surface);border:1px solid var(--line);border-radius:0;box-shadow:var(--prism-depth); }
+.composer-card:focus-within { border-color:var(--edge); }
+.composer-fluid { opacity:.8; }
+
+@media(prefers-reduced-motion:no-preference){
+  .canvas-context-menu,.note-properties,.board-help>div { animation:prism-enter 160ms var(--ease) both; }
+  @keyframes prism-enter { from { opacity:0;translate:0 4px;scale:.985; } to { opacity:1;translate:0 0;scale:1; } }
+}
+@media(prefers-reduced-motion:reduce){
+  .node-foil,.node-focus { transition:none; }
+}

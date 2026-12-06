@@ -1,0 +1,36 @@
+{
+  "version": 4,
+  "presentation": {
+    "name": "阻尼振子的相空间",
+    "instructions": "推进若干事件，再改变阻尼。散点记录同一时刻的位置与速度，折线显示两种能量随事件的变化。"
+  },
+  "parameters": [
+    { "id": "damping", "label": "阻尼", "min": 0, "max": 0.8, "step": 0.02, "default": 0.12 },
+    { "id": "stiffness", "label": "刚度", "min": 0.02, "max": 0.6, "step": 0.02, "default": 0.24 }
+  ],
+  "actions": [
+    { "id": "advance", "label": "推进一步" },
+    { "id": "restart", "label": "回到起点" }
+  ],
+  "outputs": [
+    { "id": "displacement", "label": "位置" },
+    { "id": "speed", "label": "速度" },
+    { "id": "potential", "label": "势能", "unit": "E" },
+    { "id": "kinetic", "label": "动能", "unit": "E" }
+  ],
+  "ui": {
+    "layout": "grid",
+    "items": [
+      { "type": "parameter", "id": "damping" },
+      { "type": "parameter", "id": "stiffness" },
+      { "type": "action", "id": "advance" },
+      { "type": "action", "id": "restart" },
+      { "type": "plot", "id": "phase", "label": "位置与速度", "geometry": "scatter", "x": "displacement", "series": ["speed"] },
+      { "type": "plot", "id": "energy", "label": "能量轨迹", "geometry": "line", "series": ["potential", "kinetic"] }
+    ]
+  },
+  "program": {
+    "language": "workbench/1",
+    "source": "(fn stepVelocity (q v d k) (- (* (- 1 d) v) (* k q)))\n\n(state position 1)\n(state velocity 0)\n(action advance\n  (position (+ position (call stepVelocity position velocity damping stiffness)))\n  (velocity (call stepVelocity position velocity damping stiffness)))\n(action restart (position 1) (velocity 0))\n\n(output displacement position)\n(output speed velocity)\n(output potential (* 0.5 (* stiffness (* position position))))\n(output kinetic (* 0.5 (* velocity velocity)))\n"
+  }
+}

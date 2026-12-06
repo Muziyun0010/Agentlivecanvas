@@ -1,0 +1,96 @@
+.workspace-hud {
+  grid-area: 1 / 1;
+  align-self: start;
+  z-index: 5;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "place actions" "purpose status";
+  align-items: center;
+  gap: 4px 20px;
+  margin: 14px clamp(15px, 2.2vw, 36px) 0;
+  min-inline-size: 0;
+  pointer-events: none;
+}
+
+.hud-location { grid-area: place; display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.hud-location h1 { display: flex; flex: 0 1 auto; min-inline-size: 0; margin: 0; font: inherit; }
+.hud-add-folder { flex: none; }
+.hud-project {
+  display: inline-flex; align-items: center; gap: 6px; min-inline-size: 0; min-block-size: 33px;
+  padding: 1px 2px 1px 0; border: 0; background: none; color: var(--ink);
+  font-weight: 660; font-size: 14px; text-align: start; pointer-events: auto;
+  text-shadow: 0 1px 4px var(--canvas);
+}
+.hud-project span, .hud-path :is(button:not(.symbol-action), .hud-current) {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hud-project .ui-symbol { flex: none; color: var(--muted); }
+.hud-project:is(:hover, :focus-visible, [aria-expanded="true"]) .ui-symbol { color: var(--scan-color); }
+
+.hud-path {
+  display: flex; flex: 1; align-items: center; gap: 6px; min-inline-size: 0;
+  color: var(--muted); font-size: 11px; white-space: nowrap; text-shadow: 0 1px 4px var(--canvas);
+}
+.hud-path .symbol-action { inline-size: 28px; block-size: 34px; pointer-events: auto; }
+.hud-path button:not(.symbol-action) {
+  flex: 0 1 auto; min-inline-size: 0; max-inline-size: 15ch; min-block-size: 30px;
+  border: 0; border-radius: 0; padding: 0; background: none; color: var(--secondary); pointer-events: auto;
+}
+.hud-path button:not(.symbol-action)::after { content: ' /'; color: var(--muted); }
+.hud-path button:is(:hover, :focus-visible), .hud-current { color: var(--ink); }
+.hud-current { min-inline-size: 0; font-weight: 580; }
+
+.workspace-hud .project-outline-summary { grid-area: purpose; pointer-events: auto; }
+.header-actions { grid-area: actions; display: flex; align-items: center; gap: 4px; justify-self: end; }
+.header-actions .symbol-action { inline-size: 34px; block-size: 36px; pointer-events: auto; }
+.hud-peer-count {
+  position: absolute; inset: auto 0 2px auto; color: var(--glass-cyan);
+  font: 10px/1 var(--mono); text-shadow: 0 1px 4px var(--canvas);
+}
+.workspace-hud .save-indicator {
+  grid-area: status; justify-self: end; gap: 5px; align-self: start;
+  padding-inline-end: 4px; font-size: 10px; text-shadow: 0 1px 4px var(--canvas); pointer-events: auto;
+}
+.workspace-hud .save-indicator[data-status="saved"] .status-dot { color: var(--online); }
+.workspace-hud .save-indicator:is([data-status="pending"], [data-status="saving"]) .status-dot { color: var(--glass-cyan); }
+
+.workspace-menu-anchor { position: relative; }
+.workspace-menu {
+  position: absolute; inset-block-start: calc(100% + 3px); inset-inline-end: 0;
+  display: grid; inline-size: max-content; min-inline-size: 146px; max-inline-size: min(70vw, 260px);
+  max-block-size: min(60dvh, 400px); overflow: auto; overscroll-behavior: contain;
+  padding: 6px 12px; border: 0; border-inline-start: 1px solid var(--prism-border);
+  background: var(--panel); box-shadow: -8px 10px 20px -14px #000; pointer-events: auto;
+}
+.workspace-menu button {
+  display: block; inline-size: 100%; padding: 8px 3px; border: 0; background: none;
+  color: var(--secondary); text-align: start; font-size: 12px;
+}
+.workspace-menu button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--scan-color); }
+.hud-project:focus-visible, .hud-path button:not(.symbol-action):focus-visible, .workspace-menu button:focus-visible {
+  outline: 1px solid var(--glass-cyan); outline-offset: 1px;
+}
+.workspace-menu-compact { display: none; }
+
+@media (max-width: 740px) {
+  .workspace-hud { margin: 9px 13px 0; gap: 3px 9px; }
+  .header-actions { gap: 1px; }
+  .header-actions .hud-world { display: none; }
+  .workspace-menu-compact { display: contents; }
+  .hud-path .hud-root { display: none; }
+  .hud-path .hud-ancestor:not(:last-of-type) { display: none; }
+}
+@media (max-width: 470px) {
+  .workspace-hud { grid-template-areas: "place actions" "purpose purpose" "status status"; }
+  .header-actions .symbol-action { inline-size: 32px; }
+  .hud-location { gap: 3px; }
+  .hud-path { gap: 3px; }
+  .hud-path .symbol-action { inline-size: 22px; }
+  .hud-path .hud-ancestor { display: none; }
+  .workspace-hud .save-indicator { align-self: center; min-block-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-menu { animation: workspace-menu-in 150ms var(--ease) both; }
+  @keyframes workspace-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+}

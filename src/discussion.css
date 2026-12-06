@@ -3,6 +3,20 @@
 .conversation {
   position: relative;
   isolation: isolate;
+  /* SilverWolf's original dark conversation surfaces. Keep these local:
+     the neutral workspace palette is not the message/composer palette. */
+  --discussion-accent: #669df6;
+  --discussion-border: rgba(218, 228, 255, .085);
+  --sw-bubble-bg: linear-gradient(164deg, #212634 0%, #141821 52%, #0e1119 100%);
+  --user-bubble-bg: linear-gradient(148deg, rgba(72, 118, 206, .36) 0%, rgba(124, 86, 194, .25) 58%, rgba(24, 30, 52, .32) 100%), linear-gradient(168deg, #1c233a 0%, #121727 100%);
+  --sw-bubble-inner: inset 0 1px 0 rgba(226, 240, 255, .13), inset 0 -1px 0 rgba(0, 0, 0, .42);
+  --user-bubble-inner: inset 0 1px 0 rgba(202, 224, 255, .24), inset 0 -1px 0 rgba(4, 7, 18, .48);
+  --bubble-depth: 0 16px 30px -13px rgba(0, 0, 0, .90), 0 4px 10px -4px rgba(0, 0, 0, .72);
+  --bubble-cut: rgba(218, 235, 255, .19);
+  --composer-bg: #080a10;
+  --composer-sh: inset 0 1px 0 rgba(211, 236, 255, .065), inset 0 3px 12px rgba(0, 0, 0, .40), inset 0 -5px 16px rgba(0, 0, 0, .24), 0 14px 36px -14px rgba(0, 0, 0, .82), 0 2px 6px rgba(0, 0, 0, .48);
+  --opal-border: rgba(225, 232, 255, .26);
+  --composer-focus-halo: rgba(161, 225, 255, .48);
 }
 .discussion-heading-region { position: relative; z-index: 2; }
 .conversation .discussion-heading {
@@ -166,12 +180,11 @@
   text-underline-offset: 3px;
 }
 .conversation .message .discussion-message-body {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-block-start-color: color-mix(in srgb, var(--ink) 12%, var(--line));
+  background: var(--sw-bubble-bg);
+  border: 1px solid var(--discussion-border);
+  border-block-start-color: var(--bubble-cut);
   border-radius: 9px 24px 24px 24px;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent),
-    inset 0 -1px 0 #0006, 0 6px 16px -12px #000e;
+  box-shadow: var(--sw-bubble-inner), var(--bubble-depth);
   corner-shape: superellipse(1.12);
   font-size: 13px;
   isolation: isolate;
@@ -183,9 +196,11 @@
   position: relative;
 }
 .conversation .user .discussion-message-body {
-  background: color-mix(in srgb, var(--selection) 52%, var(--surface));
-  border-block-start-color: color-mix(in srgb, var(--ink) 16%, var(--line));
+  background: var(--user-bubble-bg);
+  border-color: color-mix(in srgb, var(--discussion-accent) 24%, var(--discussion-border));
+  border-block-start-color: color-mix(in srgb, var(--discussion-accent) 34%, var(--bubble-cut));
   border-radius: 24px 24px 9px 24px;
+  box-shadow: var(--user-bubble-inner), var(--bubble-depth);
 }
 .conversation .message .discussion-message-body p {
   font: inherit;
@@ -202,16 +217,16 @@
   position: absolute;
 }
 .discussion-message-body::before {
-  background: linear-gradient(var(--foil-angle, 125deg), var(--bubble-foil));
-  background-size: 130% 130%;
-  background-position: var(--foil-x, 50%) var(--foil-y, 50%);
+  background:
+    radial-gradient(circle 135px at var(--foil-x, 50%) var(--foil-y, 50%), rgba(255,255,255,.16) 0%, rgba(146,232,255,.08) 38%, transparent 74%),
+    linear-gradient(var(--foil-angle, 125deg), transparent 18%, rgba(104,224,255,.18) 36%, rgba(196,152,255,.20) 49%, rgba(255,212,168,.13) 60%, rgba(118,234,224,.16) 71%, transparent 86%);
   mix-blend-mode: screen;
   opacity: 0;
   transition: opacity .25s ease-out;
 }
 #messages:not([data-selecting]) .discussion-message-body[data-foil="true"]::before { opacity: .75; }
 .discussion-message-body::after {
-  background: radial-gradient(circle var(--buoy-ripple-r, 24px) at var(--press-x, 50%) var(--press-y, 50%), var(--bubble-ripple));
+  background: radial-gradient(circle var(--buoy-ripple-r, 24px) at var(--press-x, 50%) var(--press-y, 50%), rgba(232,244,255,.18) 0%, rgba(202,226,248,.12) 44%, rgba(232,207,166,.08) 70%, transparent 100%);
   mix-blend-mode: screen;
   opacity: 0;
 }
@@ -329,6 +344,34 @@
 }
 .discussion-confirm .discussion-error { flex: 0 0 100%; }
 .conversation > .discussion-error { padding-inline: 12px; }
+.conversation .composer-card {
+  min-height: 0;
+  gap: 0;
+  padding: 8px 9px 7px;
+  border-radius: 14px;
+  background-color: var(--composer-bg);
+  border: 1px solid var(--opal-border);
+  box-shadow: var(--composer-sh);
+}
+.conversation .composer-card:focus-within:not([data-fluid]) {
+  box-shadow: 0 0 0 1px var(--composer-focus-halo), var(--composer-sh);
+}
+.conversation .composer-card[data-fluid] {
+  border-color: transparent;
+}
+.conversation .composer-fluid {
+  z-index: 0;
+  opacity: 1;
+}
+.conversation .composer-card :is(textarea, .composer-bar, .context-chips, .discussion-quotes, .discussion-error) {
+  position: relative;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .conversation .composer-card {
+    transition: border-color .18s ease, box-shadow .18s ease;
+  }
+}
 .composer-card .discussion-error { position: relative; }
 .conversation .composer-bar { flex-wrap: wrap; justify-content: flex-start; }
 .discussion-codex-hint { display: flex; flex: 1 1 130px; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }

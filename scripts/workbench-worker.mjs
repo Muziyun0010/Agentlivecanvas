@@ -134,6 +134,11 @@ export async function executeCodex({ executable, args, workspace, prompt, signal
   try { onChild?.(child) } catch { /* Diagnostics cannot interrupt the child lifecycle. */ }
   child.stdin.on('error', () => {})
   child.stdin.end(prompt)
+  // A stopped Codex process can have a descendant retaining its stdout pipe.
+  // Release our own pipe on cancellation so shutdown does not wait on it.
+  const cancelOutput = () => { child.stdin.destroy(); child.stdout.destroy() }
+  if (signal?.aborted) cancelOutput()
+  else signal?.addEventListener('abort', cancelOutput, { once: true })
   async function readOutput() {
     let text, usedTokens, completed = false, truncated = false
     const observeEvent = onProgress && codexProgress(workspace, onProgress)
@@ -163,6 +168,7 @@ export async function executeCodex({ executable, args, workspace, prompt, signal
     return { text, usedTokens, completed, ...(truncated && { truncated }) }
   }
   const [termination, output] = await Promise.allSettled([closed, readOutput()])
+  signal?.removeEventListener('abort', cancelOutput)
   const { code, failure } = termination.value
   if (failure) throw failure
   if (output.status === 'rejected') throw output.reason

@@ -44,17 +44,19 @@ function logicalCoord(w,h,r,f,p){
 function socketRecesses(w,h,r,f,ports) {
   const scale=Math.min(1,w/64,h/64)
   const span=12*scale, depth=5.6*scale
-  return {span, depth, centers:ports.map(port=>logicalCoord(w,h,r,f,localPort({w,h},port)))}
+  return {span, depth, centers:ports.map(port=>({
+    coord:logicalCoord(w,h,r,f,localPort({w,h},port)),
+    strength:clamp(port.recess ?? 1,0,1),
+  }))}
 }
 
 function recessedPoint(w,h,r,f,coord,{span,depth,centers}) {
   const point=sample(w,h,r,f,coord)
   let remainder=1
-  for(const center of centers) {
+  for(const {coord:center,strength} of centers) {
     const distance=Math.abs(wrap(coord-center+f.p/2,f.p)-f.p/2)/span
-    // Flatten the bowl at its center and round both shoulders into the rim,
-    // with zero slope and curvature where the recess rejoins the edge.
-    if(distance<1) remainder*=1-(1-distance**4)**3
+    // Nonzero curvature at the bottom, with smooth shoulders (C2).
+    if(distance<1) remainder*=1-strength*(1-distance**2)**3
   }
   if(remainder===1)return point
   const step=Math.min(.05,f.p/128)
@@ -134,9 +136,9 @@ function contourSampler(w,h,r,f,ports,state){
   return { recesses, samplePoint }
 }
 
-export function surfaceAnchor(node,point,state,oriented=false){
+export function surfaceAnchor(node,point,state,oriented=false,ports=portsOf(node)){
   const {w,h}=node,r=Math.max(.0001,cornerRadius(w,h)),f=frame(w,h,r)
-  const { samplePoint: get }=contourSampler(w,h,r,f,portsOf(node),state)
+  const { samplePoint: get }=contourSampler(w,h,r,f,ports,state)
   const coord=logicalCoord(w,h,r,f,point)
   const position=get(coord)
   if(!oriented)return position
@@ -148,7 +150,7 @@ export function createNodeContour(w,h,ports=[],state=null,radius=noteLayout.radi
   const r=Math.max(.0001,cornerRadius(w,h,radius)),f=frame(w,h,r)
   const count=Math.max(28,Math.min(196,Math.ceil(f.p/7)))
   const { recesses,samplePoint:get }=contourSampler(w,h,r,f,ports,state)
-  const sockets=recesses.centers.flatMap(center=>[-1,-.85,-.65,-.4,0,.4,.65,.85,1].map(factor=>center+factor*recesses.span))
+  const sockets=recesses.centers.flatMap(({coord:center})=>[-1,-.85,-.65,-.4,0,.4,.65,.85,1].map(factor=>center+factor*recesses.span))
   const joins=f.starts.flatMap((start,i)=>[start,start+(i%2?f.y:f.x),start+(i%2?f.y:f.x)+f.a*.25,start+(i%2?f.y:f.x)+f.a*.5,start+(i%2?f.y:f.x)+f.a*.75])
   const ts=[...joins,...sockets,...Array.from({length:count},(_,i)=>i*f.p/count)]
     .map(v=>wrap(v,f.p)).sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>.00001)

@@ -19,14 +19,14 @@
 .plain,.quiet,.primary,.card-control { border-radius:var(--prism-control); }
 .plain:focus-visible,.quiet:focus-visible,.primary:focus-visible,.card-control:focus-visible { outline:1px solid var(--glass-cyan);outline-offset:2px; }
 .plain:hover:enabled,.quiet:hover:enabled,.card-control:hover:enabled { background:var(--hover);color:var(--ink); }
-.plain[aria-pressed="true"],.plain[aria-expanded="true"],.card-control[aria-expanded="true"] { color:var(--scan-color);background:var(--selection); }
+.plain[aria-pressed="true"],.plain[aria-expanded="true"],.card-control[aria-expanded="true"] { color:var(--accent);background:var(--selection); }
 .quiet { color:var(--secondary); }
 .primary { color:var(--glass-cyan);font-weight:620; }
 .primary:hover:enabled { color:var(--scan-color);background:var(--selection); }
 
 /* Persistent and transient surfaces have different depth, shared controls. */
 .canvas-context-menu,.note-properties,.toast {
-  border:1px solid var(--prism-border);background:var(--surface);border-radius:0;
+  border:0;border-inline-start:1px solid var(--prism-border);background:var(--surface);border-radius:0;
   box-shadow:var(--prism-depth);
 }
 .drawer-heading { min-height:43px;padding:8px 12px 8px 16px;border-color:var(--prism-seam); }
@@ -66,7 +66,7 @@
 }
 .symbol-action[aria-pressed="true"]::after {
   content:"";position:absolute;bottom:1px;left:calc(50% - 3px);width:6px;height:1.5px;
-  background:var(--scan-color);border-radius:1px;
+  background:var(--accent);border-radius:1px;
   pointer-events:none;
 }
 .symbol-action:not(:disabled):active .ui-symbol { transform:scale(.91); }
@@ -139,9 +139,6 @@
 .message.user .bubble { justify-content:flex-end; }
 .context-chips { gap:4px;margin:5px 0; }
 .chip { padding:2px 6px;border:1px solid var(--prism-seam);background:var(--surface);border-radius:0;color:var(--glass-cyan); }
-.composer-card { padding:8px 9px 6px;background:var(--surface);border:1px solid var(--line);border-radius:0;box-shadow:var(--prism-depth); }
-.composer-card:focus-within { border-color:var(--edge); }
-.composer-fluid { opacity:.8; }
 
 @media(prefers-reduced-motion:no-preference){
   .canvas-context-menu,.note-properties,.board-help>div { animation:prism-enter 160ms var(--ease) both; }

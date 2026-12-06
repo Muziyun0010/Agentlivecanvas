@@ -14,13 +14,12 @@ import { directions, isHexColor, localPort, notePalette, portsOf } from './edito
 import { groupBounds } from './canvas-projection.mjs'
 import { clearEdgeLabel, detachSuggestionCopy, duplicateObjects, objectRemovalProblem, portEdges, removeObjects } from './editor-actions.mjs'
 import { requestPortRemoval } from './EditorControls.jsx'
-import { attachNodeFluid, nodeOutline, visualWorldPort, visualLocalPort } from './node-fluid.mjs'
+import { attachNodeFluid, visualContour, visualWorldPort, visualLocalPort } from './node-fluid.mjs'
 import { useTransientDismiss } from './transient-ui.mjs'
 import { nodeBubbleFoil, nodeBubbleRipple, nodePrism } from './prism.mjs'
 import { Glyph, SymbolAction } from './Glyph.jsx'
 import { ColorPicker, drawingColorPresets } from './ColorPicker.jsx'
 import { Choice } from './Choice.jsx'
-import { SceneGlass } from './EdgePanel.jsx'
 import { PenPath } from './PenPath.jsx'
 import { DrawingCursor } from './DrawingCursor.jsx'
 import { ResearchContent } from './ResearchContent.jsx'
@@ -241,9 +240,9 @@ function PortHandle({ port, nodeId, style, lod = false }) {
   </span>
 }
 
-function NodeSkin({node,ports,colors}){
+function NodeSkin({node,store,colors}){
   const uid=useId(),m=nodePrism(colors),{w,h}=node
-  const d=nodeOutline(w,h,noteLayout.radius,null,0,ports)
+  const d=visualContour(store,node).path
   const stops=values=>values.map(([offset,color])=><stop key={offset} offset={offset} stopColor={color}/>)
   const grad=(suffix,x2,values)=><linearGradient id={uid+suffix} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={x2} y2={h}>{stops(values)}</linearGradient>
   const url=suffix=>'url(#'+uid+suffix+')'
@@ -352,7 +351,7 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
       '--note-top':top+'px','--note-bottom':bottom+'px','--note-gap':gap+'px',
       '--node-surface':colors.bg,'--node-ink':colors.ink,'--node-muted':colors.muted,'--node-accent':colors.accent,
       '--title-lines':node.h>=150&&!folded?2:1 }}>
-    <NodeSkin {...{node,ports,colors}}/>
+    <NodeSkin {...{node,store,colors}}/>
     <div className="note-surface-content">
     <header className="note-meta">
       <div className="note-type"><button ref={propertyTrigger} className="note-kind card-control" type="button"
@@ -399,7 +398,7 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
     </div>}
     </div>
     {ports.map(port => {
-      const p=visualLocalPort(store,node,localPort(node,port))
+      const p=visualLocalPort(store,node,localPort(node,port),false,port.id)
       return <PortHandle key={port.id} port={port} nodeId={id} style={{left:p.x,top:p.y}}/>
     })}
   </article>
@@ -415,7 +414,7 @@ function SelectionOverlay({ store, id, level }) {
   if (!node || level !== 'structure') return null
   return portsOf(node).map(port => {
     const end = portEnd(node, port.direction === 'out',port.id)
-    const p=visualWorldPort(store,node,end.localOffset)
+    const p=visualWorldPort(store,node,end.localOffset,false,port.id)
     return <PortHandle key={port.id} port={port} nodeId={id} lod style={worldAnchor(p)}/>
   })
 }
@@ -474,7 +473,7 @@ function GroupMarkers({ view, liveNodes, onToggle }) {
   })
 }
 
-export function Board({ view, attach, childCounts, reusableCounts, onNotice, direction, openSpace, onInspect, onGroupToggle, onInterrupt, onTransfer, onNewExperiment, editNodePort, traverseHistory, appearance, panelOpen=false, participants = [] }) {
+export function Board({ view, attach, childCounts, reusableCounts, onNotice, direction, openSpace, onInspect, onGroupToggle, onInterrupt, onTransfer, onNewExperiment, editNodePort, traverseHistory, appearance, participants = [] }) {
   const { store, scope, needsFit, focusId, focusVersion } = view
   const { records } = useProjectAttention(view.world)
   useLayoutEffect(() => applyBoardAttention(store, records), [store, records])
@@ -587,7 +586,38 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     wheel:true, escapeFrom:target=>!bookmarkMenu||!menuRef.current?.contains(target),
   })
   useLayoutEffect(() => {
-    if (bookmarkMenu) menuRef.current?.querySelector('button')?.focus({ preventScroll: true })
+    if (!menu || !menuRef.current || !viewport.current) return
+    const element = menuRef.current, host = viewport.current
+    const visual = window.visualViewport
+    const margin = 8, gap = 4
+    const place = () => {
+      const box = host.getBoundingClientRect()
+      const left = Math.max(box.left, visual?.offsetLeft ?? box.left) + margin
+      const top = Math.max(box.top, visual?.offsetTop ?? box.top) + margin
+      const right = Math.min(box.right, visual ? visual.offsetLeft + visual.width : box.right) - margin
+      const bottom = Math.min(box.bottom, visual ? visual.offsetTop + visual.height : box.bottom) - margin
+      element.style.maxWidth = Math.max(1, right-left) + 'px'
+      element.style.maxHeight = Math.max(1, bottom-top) + 'px'
+      const width = element.offsetWidth, height = element.offsetHeight
+      const anchor = menu.bookmark?.getBoundingClientRect()
+      const x = anchor?.left ?? menu.x
+      const above = (anchor?.top ?? menu.y)-gap
+      const below = (anchor?.bottom ?? menu.y)+gap
+      const opensAbove = Boolean(anchor) || (below+height>bottom && above-top>bottom-below)
+      const desiredTop = opensAbove ? above-height : below
+      element.style.left = Math.max(left, Math.min(x, right-width))-box.left + 'px'
+      element.style.top = Math.max(top, Math.min(desiredTop, bottom-height))-box.top + 'px'
+      element.style.transformOrigin = opensAbove ? 'left bottom' : 'left top'
+    }
+    place()
+    if (bookmarkMenu) element.querySelector('button')?.focus({ preventScroll: true })
+    const life = new AbortController()
+    visual?.addEventListener('resize',place,{signal:life.signal})
+    visual?.addEventListener('scroll',place,{signal:life.signal})
+    const resize = new ResizeObserver(place)
+    resize.observe(host)
+    resize.observe(element)
+    return () => { life.abort(); resize.disconnect() }
   }, [menu, bookmarkMenu])
   useTransientDismiss(help,target=>helpRef.current?.contains(target),()=>setHelp(false),{wheel:true})
   useTransientDismiss(Boolean(drawMenu), target => drawn.current?.contains(target), () => setDrawMenu(null), {
@@ -762,7 +792,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     const host=viewport.current
     const rect=host.getBoundingClientRect()
     const x=event.clientX-rect.left,y=event.clientY-rect.top
-    setMenu({id,portId,x:Math.max(6,Math.min(x,rect.width-218)),y:Math.max(6,Math.min(y,rect.height-300)),
+    setMenu({id,portId,x:event.clientX,y:event.clientY,
       point:screenToWorld({x,y},store.getCamera())})
   }
   function contextMenu(event) {
@@ -793,10 +823,8 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     event.preventDefault()
     event.stopPropagation()
     if (!bookmark) return
-    const host = viewport.current.getBoundingClientRect()
     const target = event.currentTarget.getBoundingClientRect()
-    const x = Math.max(6, Math.min(target.left - host.left, host.width - 154))
-    setMenu({ bookmark: event.currentTarget, x, y: Math.max(6, target.top - host.top - 48) })
+    setMenu({ bookmark: event.currentTarget, x: target.left, y: target.top })
   }
 
   function bookmarkTriggerKeys(event) {
@@ -1073,9 +1101,8 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
           })
         })}
       </Canvas>
-      <SceneGlass inspection={panelOpen}/>
       {menu && <div ref={menuRef} className="canvas-context-menu" role="menu" id={bookmarkMenu ? bookmarkMenuId : undefined}
-        aria-label={bookmarkMenu ? '视角书签' : '画布操作'} style={{left:menu.x,top:menu.y,width:bookmarkMenu?148:undefined}}
+        aria-label={bookmarkMenu ? '视角书签' : '画布操作'} style={{width:bookmarkMenu?148:undefined}}
         onKeyDown={bookmarkMenu ? bookmarkMenuKeys : undefined}
         onContextMenu={bookmarkMenu ? event => event.preventDefault() : undefined}
         onBlur={bookmarkMenu ? event => {

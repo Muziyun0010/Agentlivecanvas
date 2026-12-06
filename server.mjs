@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -133,7 +133,7 @@ function assetName(value) {
 export function createWorkbench({ database = defaultDatabase, seed, reviewDelay = 1600, webAttachmentOptions,
   workerLeaseMs = 30_000, mcpWorkerLeaseMs, workerLeaseClock = Date.now, workerListenerMs, workerListenerClock,
   hostRuntime, workerRuntimeDiagnostic, localWorkerOptions, selectDirectory,
-  requestAccess = localRequestAccess, mcpAccess, canvasOrigin } = {}) {
+  requestAccess = localRequestAccess, mcpAccess, canvasOrigin, localServiceToken } = {}) {
   if (database !== ':memory:') mkdirSync(dirname(database), { recursive: true })
   const db = new DatabaseSync(database)
   const startedAt = new Date().toISOString()
@@ -841,6 +841,31 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       }
       const url = new URL(req.url, origin)
       const route = url.pathname
+      // Local lifecycle control is deliberately absent from portable deployments.
+      // The launcher owns a random credential in the ignored local data directory.
+      if (localServiceToken && (route === '/api/local-service/status' || route === '/api/local-service/stop')) {
+        const supplied = Buffer.from(req.headers.authorization ?? '')
+        const expected = Buffer.from('Bearer ' + localServiceToken)
+        if (requestAccess !== localRequestAccess || hasForwardingHeaders(req.headers) ||
+            req.headers.origin !== undefined || req.headers['sec-fetch-site'] !== undefined ||
+            supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+          return json(res, 403, { error: '仅允许本机启动器控制此服务。' })
+        }
+        if (route.endsWith('/status') && req.method === 'GET') {
+          return json(res, 200, { application: 'Agentlivecanvas', pid: process.pid, startedAt })
+        }
+        if (route.endsWith('/stop') && req.method === 'POST') {
+          res.setHeader('Connection', 'close')
+          res.once('finish', () => {
+            void server.shutdown().catch(error => {
+              console.error('Agentlivecanvas shutdown:', error.message)
+              process.exitCode = 1
+            })
+          })
+          return json(res, 200, { stopping: true, pid: process.pid })
+        }
+        return json(res, 405, { error: '无效的服务控制方法。' })
+      }
       const projectId = url.searchParams.get('projectId') ?? projects.primaryId
       if (route === '/api/capabilities') {
         if (req.method === 'GET') return json(res, 200, capabilities)
@@ -1349,7 +1374,12 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
   const closeSocket = server.close.bind(server)
   server.close = callback => {
     stopBackground()
+    // End streams gracefully first. A stalled HTTP client cannot keep the
+    // listening process alive forever; worker cleanup still precedes db.close.
+    const deadline = setTimeout(() => server.closeAllConnections(), 3000)
+    deadline.unref()
     return closeSocket(error => {
+      clearTimeout(deadline)
       void closeDatabase().then(() => {
         if (typeof callback === 'function') callback(error)
       }, failure => {
@@ -1370,7 +1400,7 @@ if ((typeof WORKBENCH_NO_DESKTOP === 'undefined' || !WORKBENCH_NO_DESKTOP) &&
   const port = Number(process.env.WORKBENCH_PORT ?? 4317)
   process.title = 'Agentlivecanvas'
   const { createDesktopRuntime } = await import('./server-host-runtime.mjs')
-  const server = createWorkbench({ hostRuntime: createDesktopRuntime })
+  const server = createWorkbench({ hostRuntime: createDesktopRuntime, localServiceToken: process.env.WORKBENCH_LOCAL_SERVICE_TOKEN })
   let closing
   const shutdown = () => closing ??= server.shutdown().catch(error => {
     console.error('Agentlivecanvas 退出失败', error.message)

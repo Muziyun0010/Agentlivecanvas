@@ -7,7 +7,11 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:plugin": "node scripts/build-plugin.mjs",
-    "start": "node server.mjs",
+    "start": "node scripts/service.mjs start",
+    "stop": "node scripts/service.mjs stop",
+    "restart": "node scripts/service.mjs restart",
+    "status": "node scripts/service.mjs status",
+    "start:foreground": "node server.mjs",
     "test": "node --test tests/project.test.mjs",
     "test:canvas": "node --test tests/canvas.test.mjs tests/port.test.mjs",
     "test:ui": "node scripts/rework-acceptance.mjs"

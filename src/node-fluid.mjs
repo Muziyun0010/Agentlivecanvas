@@ -32,7 +32,7 @@ function newState(n){
 export function fluidFor(store){
   if(!store)return null
   let c=controllers.get(store)
-  if(!c){c={states:new Map(),renderers:new Set(),presented:new Set(),hover:null,edgeHover:null,press:null,screen:null,viewport:null,
+  if(!c){c={states:new Map(),portMotions:new Map(),renderers:new Set(),presented:new Set(),hover:null,edgeHover:null,press:null,screen:null,viewport:null,
     last:0,dirty:true,reduced:false,field:{x:0,y:0,tx:0,ty:0,amount:0,inside:false,ripples:[],pageX:0,pageY:0,time:0}};controllers.set(store,c)}
   return c
 }
@@ -62,7 +62,7 @@ function decelerate(s,n,dx,dy,immediate){
   }
 }
 function reset(c){
-  c.states.clear();c.press=null;c.hover=null;c.edgeHover=null;c.screen=null;c.last=0
+  c.states.clear();c.portMotions.clear();c.press=null;c.hover=null;c.edgeHover=null;c.screen=null;c.last=0
   if(c.viewport)delete c.viewport.dataset.edgeHover
   c.field.amount=0;c.field.inside=false;c.field.ripples.length=0;c.field.pageX=c.field.pageY=0;request(c)
 }
@@ -73,11 +73,49 @@ export function bindFluidRenderer(store,fn){
 export function surfaceState(store,node){
   return fluidFor(store)?.states.get(node.id)??null
 }
-export function visualLocalPort(store,node,point,oriented=false){
-  return surfaceAnchor(node,point,surfaceState(store,node),oriented)
+const portLayoutKey=ports=>JSON.stringify(ports.map(({id,side,offset})=>[id,side,offset]))
+function beginPortMotion(c,node,previous){
+  const target=portsOf(node)
+  if(c.reduced||portLayoutKey(previous)===portLayoutKey(target))return
+  const displayed=c.portMotions.get(node.id)?.ports??previous
+  const entries=target.map(port=>{
+    const old=displayed.find(p=>p.id===port.id&&p.side===port.side)
+    return {from:old??{...port,offset:.5,recess:0},to:{...port,recess:1}}
+  })
+  for(const port of displayed)if(!target.some(p=>p.id===port.id&&p.side===port.side)){
+    entries.push({from:port,to:{...port,id:'closing:'+port.id,recess:0}})
+  }
+  const motion={entries,progress:0,velocity:0,ports:[]}
+  samplePortMotion(motion)
+  c.portMotions.set(node.id,motion)
+  request(c)
 }
-export function visualWorldPort(store,node,point,oriented=false){
-  const anchor=visualLocalPort(store,node,point,oriented), position=localToWorld(node,anchor)
+function samplePortMotion(motion){
+  const t=motion.progress
+  motion.ports=motion.entries.map(({from,to})=>({
+    ...to,
+    offset:clamp(from.offset+(to.offset-from.offset)*t,.05,.95),
+    recess:clamp((from.recess??1)+(to.recess-(from.recess??1))*t,0,1),
+  }))
+  motion.contour=null
+}
+function visualPorts(store,node){
+  return fluidFor(store)?.portMotions.get(node.id)?.ports??portsOf(node)
+}
+export function visualLocalPort(store,node,point,oriented=false,portId){
+  const ports=visualPorts(store,node)
+  if(ports!==portsOf(node)){
+    const actual=portId===undefined?portsOf(node).find(port=>{
+      const p=localPort(node,port)
+      return len(p.x-point.x,p.y-point.y)<.0001
+    }):portsOf(node).find(port=>port.id===portId)
+    const animated=actual&&ports.find(port=>port.id===actual.id&&port.side===actual.side)
+    if(animated)point=localPort(node,animated)
+  }
+  return surfaceAnchor(node,point,surfaceState(store,node),oriented,ports)
+}
+export function visualWorldPort(store,node,point,oriented=false,portId){
+  const anchor=visualLocalPort(store,node,point,oriented,portId), position=localToWorld(node,anchor)
   return oriented?{...position,angle:anchor.angle+(node.angle??0)}:position
 }
 
@@ -99,6 +137,19 @@ export function advanceFluid(store,drafts=new Map(),now=performance.now()){
   const pointer=c.screen?{x:cam.x+c.screen.x/cam.z,y:cam.y+c.screen.y/cam.z}:null
   for(const [id,n] of drafts)if(n.type==='research-note')wake(c,store.getNode(id)??n)
   let changed=wasDirty,running=false
+  // Use the existing Wenyan spring for the presentation only. The committed
+  // port layout stays atomic; all contours and anchors read this frame.
+  for(const [id,motion] of c.portMotions){
+    if(!store.getNode(id)){c.portMotions.delete(id);changed=true;continue}
+    ;[motion.progress,motion.velocity]=spring(dt,24,.78,1,motion.progress,motion.velocity)
+    changed=true
+    if(Math.abs(motion.progress-1)<.002&&Math.abs(motion.velocity)<.05){
+      c.portMotions.delete(id)
+    }else{
+      samplePortMotion(motion)
+      running=true
+    }
+  }
   for(const [id,s] of c.states){
     const n=drafts.get(id)??store.getNode(id)
     if(!n){c.states.delete(id);changed=true;continue}
@@ -196,8 +247,16 @@ export function advanceFluid(store,drafts=new Map(),now=performance.now()){
 }
 
 export function visualContour(store,node){
-  const s=surfaceState(store,node), ports=portsOf(node)
+  const s=surfaceState(store,node), ports=visualPorts(store,node)
+  const motion=fluidFor(store)?.portMotions.get(node.id)
   if(!s){
+    if(motion){
+      if(!motion.contour||motion.w!==node.w||motion.h!==node.h){
+        motion.contour=createNodeContour(node.w,node.h,ports)
+        motion.w=node.w;motion.h=node.h
+      }
+      return motion.contour
+    }
     let contour=restingContours.get(node)
     if(!contour){
       contour=createNodeContour(node.w,node.h,ports)
@@ -215,14 +274,14 @@ export function visualContour(store,node){
 // samples are bent by the endpoint displacements; exact socket joins survive.
 export function visualEdgeGeometry(store,edge,geom,getNode=id=>store.getNode(id)){
   if(!edge||!geom)return geom
-  const delta=(end,point)=>{
+  const delta=(end,point,portId)=>{
     if(!end?.nodeId||!end.localOffset)return {x:0,y:0}
     const n=getNode(end.nodeId)
     if(!n||n.type!=='research-note')return {x:0,y:0}
-    const p=visualWorldPort(store,n,end.localOffset)
+    const p=visualWorldPort(store,n,end.localOffset,false,portId)
     return {x:p.x-point.x,y:p.y-point.y}
   }
-  const a=delta(edge.source,geom.source),b=delta(edge.target,geom.target)
+  const a=delta(edge.source,geom.source,edge.data?.fromPort),b=delta(edge.target,geom.target,edge.data?.toPort)
   if(len(a.x,a.y,b.x,b.y)<.001)return geom
   const samples=geom.samples.map((p,i)=>{
     const t=i/Math.max(1,geom.samples.length-1),u=1-t
@@ -247,15 +306,15 @@ export function presentFluid(store){
   const c=fluidFor(store),v=c.viewport
   if(!v)return
   const next=new Set()
-  for(const id of new Set([...c.presented,...c.states.keys()])){
+  for(const id of new Set([...c.presented,...c.states.keys(),...c.portMotions.keys()])){
     const el=v.querySelector('[data-note-id="'+CSS.escape(id)+'"]'),n=store.getNode(id)
     if(!el||!n)continue
     const s=c.states.get(id)
     // Canvas owns the moving draft; never apply draft geometry to old DOM.
-    const contour=s&&!s.moving?visualContour(store,n):null
+    const contour=!s?.moving&&(s||c.portMotions.has(id))?visualContour(store,n):null
     const d=contour?.path??nodeOutline(n.w,n.h,noteLayout.radius,null,0,portsOf(n))
     for(const path of el.querySelectorAll('[data-node-contour]'))path.setAttribute('d',d)
-    const matrix = contour && bubbleSurfaceMatrix(n.w, n.h, s.pose)
+    const matrix = contour && bubbleSurfaceMatrix(n.w, n.h, s?.pose)
     if (matrix) el.style.setProperty('--note-surface-transform', `matrix3d(${matrix.join(',')})`)
     else el.style.removeProperty('--note-surface-transform')
     const { foil, ripple, shade } = nodeBubbleLayers(n.w, n.h, contour ? s : null)
@@ -271,7 +330,7 @@ export function presentFluid(store){
     for(const port of portsOf(n)){
       const handle=el.querySelector('[data-port-id="'+CSS.escape(port.id)+'"]')
       if(!handle)continue
-      const p=surfaceAnchor(n,localPort(n,port),contour?s:null)
+      const p=visualLocalPort(store,n,localPort(n,port),false,port.id)
       handle.style.left=p.x+'px';handle.style.top=p.y+'px'
     }
     if(contour)next.add(id)
@@ -280,7 +339,7 @@ export function presentFluid(store){
     const n=store.getNode(handle.dataset.portNode)
     const port=n&&portsOf(n).find(p=>p.id===handle.dataset.portId)
     if(!port)continue
-    const p=visualWorldPort(store,n,localPort(n,port))
+    const p=visualWorldPort(store,n,localPort(n,port),false,port.id)
     handle.style.setProperty('--world-x',p.x+'px')
     handle.style.setProperty('--world-y',p.y+'px')
   }
@@ -435,6 +494,13 @@ export function attachNodeFluid(viewport,store,motion=true){
     refreshHover(c.screen)
     request(c)
   })
+  const unsubscribePorts=store.subscribe('change',batch=>{
+    for(const op of batch.ops){
+      if(op.type!=='node.update'||!Object.hasOwn(op.patch,'data')||!Object.hasOwn(op.prev??{},'data'))continue
+      const node=store.getNode(op.id)
+      if(node?.type==='research-note')beginPortMotion(c,node,portsOf({data:op.prev.data}))
+    }
+  })
   request(c)
-  return ()=>{unsubscribeCamera();reset(c);c.viewport=null;c.presented.clear();abort.abort()}
+  return ()=>{unsubscribeCamera();unsubscribePorts();reset(c);c.viewport=null;c.presented.clear();abort.abort()}
 }

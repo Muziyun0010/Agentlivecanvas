@@ -73,7 +73,7 @@ export function attachBoardInput(viewport, store, {
     for (const id of near.nodes) {
       const n = store.getNode(id)
       for (const port of portsOf(n).filter(p => p.direction === (outgoing ? 'out' : 'in'))) {
-        const p = visualWorldPort(store,n,portEnd(n, outgoing, port.id).localOffset)
+        const p = visualWorldPort(store,n,portEnd(n, outgoing, port.id).localOffset,false,port.id)
         const d = Math.hypot(world.x - p.x, world.y - p.y)
         if (d < distance) { closest = { node: n, port }; distance = d }
       }
@@ -84,7 +84,7 @@ export function attachBoardInput(viewport, store, {
     // Dropping on the card itself uses its nearest compatible port.
     distance = Infinity
     for (const port of portsOf(node).filter(p => p.direction === (outgoing ? 'out' : 'in'))) {
-      const p = visualWorldPort(store,node,portEnd(node, outgoing, port.id).localOffset)
+      const p = visualWorldPort(store,node,portEnd(node, outgoing, port.id).localOffset,false,port.id)
       const d = Math.hypot(world.x - p.x, world.y - p.y)
       if (d < distance) { closest = { node, port }; distance = d }
     }

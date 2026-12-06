@@ -1,5 +1,5 @@
-/* One uniform frosted surface, attached to the viewport edge.
- * No alpha mask, feathering, added border, or painted light. */
+/* In-app acrylic: one backdrop, a uniform tint and fixed monochrome grain.
+ * The scene supplies all spatial variation; no feathering or painted light. */
 .workspace {
   --panel-top:78px;
   --panel-floor:70px;
@@ -7,22 +7,81 @@
   --pane-open:320ms cubic-bezier(.22,1,.36,1);
   --pane-close:300ms cubic-bezier(.32,0,.18,1);
 }
+/* Related spectral hues apply only to the optical pane and its contents.
+ * Each view has a distinct material hue and a legible accent.
+ * Never tint the underlying canvas or add a second painted light layer. */
+.workspace[data-pane-mode="world"],
+.workspace[data-pane-mode="context"] {
+  --pane-ground:#132432; --pane-raised:#1c3042; --pane-line:#304c61;
+  --pane-accent:#93c9ed; --pane-muted:#94adbf;
+}
+.workspace[data-pane-mode="outline"] {
+  --pane-ground:#172236; --pane-raised:#23334c; --pane-line:#3a4f70;
+  --pane-accent:#a2baff; --pane-muted:#94a7c5;
+}
+.workspace[data-pane-mode="collaboration"] {
+  --pane-ground:#14233c; --pane-raised:#203656; --pane-line:#354d76;
+  --pane-accent:#88b8ff; --pane-muted:#91a8cf;
+}
+.workspace[data-pane-mode="manager"],
+.workspace[data-pane-mode="workers"],
+.workspace[data-pane-mode="runtime"] {
+  --pane-ground:#211e35; --pane-raised:#302945; --pane-line:#493d62;
+  --pane-accent:#c6acf3; --pane-muted:#a99dbf;
+}
+.workspace[data-pane-mode="experiment"] {
+  --pane-ground:#1a2539; --pane-raised:#27344d; --pane-line:#3b506e;
+  --pane-accent:#acc3f3; --pane-muted:#9bacc7;
+}
+.workspace[data-pane-mode="history"] {
+  --pane-ground:#292535; --pane-raised:#383144; --pane-line:#54465d;
+  --pane-accent:#d7b3e8; --pane-muted:#b2a2c0;
+}
+.workspace[data-pane-mode="discussion"] {
+  --pane-ground:#121c30; --pane-raised:#1d2b46; --pane-line:#314567;
+  --pane-accent:#9cb9fb; --pane-muted:#94a6c5;
+}
 /* Shared footprint for a single optical layer and its content. */
 .workspace-glass,.glass-panel {
-  --glass-filter:blur(8px);
-  --glass-absorption:color-mix(in srgb,var(--panel) 90%,transparent);
+  --glass-filter:blur(24px);
+  --panel:var(--pane-ground,#111b2b);
+  --surface:var(--pane-raised,#182537);
+  --line:var(--pane-line,#293b55);
+  --card-line:color-mix(in srgb,var(--line) 75%,var(--accent));
+  --prism-border:var(--card-line);
+  --prism-seam:var(--line);
+  --muted:var(--pane-muted,#8b9dbb);
+  --accent:var(--pane-accent,#88b6ff);
+  --glass-cyan:var(--accent);
+  --scan-color:color-mix(in srgb,var(--accent) 45%,#f4f8ff);
+  --selection:color-mix(in srgb,var(--accent) 16%,var(--surface));
+  --hover:color-mix(in srgb,var(--accent) 10%,transparent);
+  --glass-absorption:color-mix(in srgb,var(--panel) 18%,transparent);
+  --glass-grain-opacity:.045;
+  --glass-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cfilter id='grain' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23grain)'/%3E%3C/svg%3E");
   --extent:var(--pane-width);
   inset-inline-end:0;
 }
 /* Match the actual panel footprint throughout the reveal. The independent
  * compositor layer blurs the scene uniformly; it never fades into it. */
 .workspace-glass {
-  position:absolute;inset-block:0;z-index:1;pointer-events:none;
+  position:absolute;inset-block:0;z-index:2;pointer-events:none;
   width:0;
   background:var(--glass-absorption);
   -webkit-backdrop-filter:var(--glass-filter);
   backdrop-filter:var(--glass-filter);
   visibility:hidden;
+}
+.workspace-glass::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background-image:var(--glass-grain);
+  background-size:128px 128px;
+  background-position:right top;
+  background-repeat:repeat;
+  opacity:var(--glass-grain-opacity);
 }
 .glass-panel {
   position:absolute;inset-block:0;min-width:0;min-height:0;
@@ -42,7 +101,7 @@
 }
 .glass-body {
   position:absolute;inset-block:0;width:var(--extent);min-height:0;
-  display:flex;flex-direction:column;overflow:hidden;pointer-events:none;
+  display:flex;flex-direction:column;overflow:hidden;pointer-events:none;background:transparent;
   padding-block:var(--panel-top) var(--panel-floor);
   opacity:0;transform:translateX(10px);
   transition:opacity 150ms ease,transform var(--pane-close);
@@ -57,9 +116,15 @@
 .context-panel { z-index:3; }
 .context-panel .glass-body { inset-inline-end:0;padding-inline-start:13px; }
 .pane-slot:not([hidden]) { display:flex; flex-direction:column; min-height:0; flex:1; }
-.context-panel[data-mode="discussion"] .thread-shell { background:transparent; }
+.glass-body > :is(.inspector-body,.workspace-pane,.pane-slot,.conversation),
+.glass-body > .pane-slot > .inspector-body,
+.context-panel .thread-shell { background:transparent; }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  .workspace-glass { background:color-mix(in srgb,var(--panel) 94%,transparent); }
+  .workspace-glass { background:var(--panel); }
+}
+@media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+  .workspace-glass { background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .workspace-glass::after { display:none; }
 }
 .glass-panel :is(input,textarea) { color-scheme:inherit; }
 .glass-panel input:focus-visible {
@@ -77,7 +142,9 @@
 .project-locator {
   position:absolute;z-index:7;inset-block-start:var(--panel-top);inset-inline-start:50%;translate:-50% 0;
   display:flex;flex-direction:column;width:min(540px,calc(100% - 28px));max-height:min(550px,68dvh);
-  padding-block:8px 4px;background:var(--panel);border:1px solid var(--prism-border);box-shadow:var(--prism-depth);
+  padding-block:8px 4px;background:color-mix(in srgb,#17263b 18%,transparent);
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
+  border:0;border-inline-start:1px solid var(--accent);box-shadow:var(--prism-depth);
 }
 .locator-views { display:flex;align-items:center;gap:14px;padding:0 8px 6px; }
 .locator-views .pane-command[aria-pressed="true"] { color:var(--scan-color);border-block-end:1px solid var(--accent); }

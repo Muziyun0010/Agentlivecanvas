@@ -10,7 +10,7 @@ import { attachCanvasHistoryShortcuts, canvasHistoryControls, spaceDirection } f
 import { portEditPatch } from './editor-actions.mjs'
 import { applyAppearance, readAppearance, writeAppearance } from './theme.mjs'
 import { SpaceNavigator } from './SpaceNavigator.jsx'
-import { EdgePanel } from './EdgePanel.jsx'
+import { EdgePanel, SceneGlass } from './EdgePanel.jsx'
 import { usePanelPresence, useTransientDismiss } from './transient-ui.mjs'
 import { Glyph, SymbolAction } from './Glyph.jsx'
 import { Choice } from './Choice.jsx'
@@ -577,7 +577,7 @@ function App() {
   }
   return <div className="app">
     <ErrorBar view={view} />
-    {world && store ? <div className="workspace"
+    {world && store ? <div className="workspace" data-pane-mode={mode}
       onDragStart={event=>{
         if(!event.target.closest?.('[data-object-drag-source]'))return
         const ids=readObjectDrag(event.dataTransfer,world.id)
@@ -586,9 +586,10 @@ function App() {
       onDragEnd={()=>setObjectDrag(null)}
       onClick={event=>{if(event.target.closest?.('[data-object-drag-source]'))setNavOpen(false)}}>
       <CanvasProvider store={store}>
-        <Board key={view.viewId} {...{ view, childCounts, reusableCounts, attach, direction, openSpace, appearance, panelOpen, editNodePort, traverseHistory }} onNotice={setNotice} onInspect={inspect}
+        <Board key={view.viewId} {...{ view, childCounts, reusableCounts, attach, direction, openSpace, appearance, editNodePort, traverseHistory }} onNotice={setNotice} onInspect={inspect}
           onGroupToggle={toggleGroup} onInterrupt={follow ? stopFollow : undefined} onTransfer={moveObjects} onNewExperiment={startExperiment}
           participants={livePeers}/>
+        <SceneGlass inspection={panelOpen}/>
         <WorkspaceHeader {...{world,trail,status,openSpace,navToggle,
           navOpen,panelOpen,mode,choosePanel}} projectCount={livePeers.length} onTransfer={moveObjects}
           onAddFolder={canBindFolders ? addProjectFolder : undefined} folderPending={Boolean(folders.pending)} runtimeAvailable={runtimeAvailable} toggleNavigator={()=>{

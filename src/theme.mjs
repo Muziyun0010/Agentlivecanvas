@@ -1,25 +1,25 @@
 const sans = '"Segoe UI Variable", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif'
 
-// The original canvas is a separate surface. Interface controls use a
-// neutral gray scale with a quiet accent for active and selected states.
+// Obsidian Prism: the canvas keeps its own neutral-black ground.
+// The interface uses related cool hues, with distinct pane roles.
 export const palette = {
   canvas: '#05060a',
-  surface: '#1c1c20',
-  panel: '#151518',
-  ink: '#ebebed',
-  secondary: '#c9c9ce',
-  muted: '#a3a3ac',
-  line: '#303036',
-  cardLine: '#46464f',
-  edge: '#a0a0b4',
-  accent: '#bfc5dd',
-  selection: '#292932',
-  error: '#eea7ac',
-  warn: '#cbbda6',
-  iris: '#b9afd4',
-  glassCyan: '#c8d0e2',
-  scanColor: '#e1e8fb',
-  online: '#9cc4ad',
+  surface: '#182537',
+  panel: '#111b2b',
+  ink: '#edf2fc',
+  secondary: '#bdcbe1',
+  muted: '#8b9dbb',
+  line: '#293b55',
+  cardLine: '#3c5474',
+  edge: '#8ca7d1',
+  accent: '#88b6ff',
+  selection: '#253c5d',
+  error: '#f2a0b0',
+  warn: '#e2ba88',
+  iris: '#b7a0ef',
+  glassCyan: '#b8deec',
+  scanColor: '#d9f4ff',
+  online: '#83cdb8',
 }
 
 export const noteLayout = {

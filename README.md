@@ -1,5 +1,11 @@
 # Agentlivecanvas
 
+**v0.1.0 · 开发中（Early development / work in progress）**
+
+当前版本用于验证共享研究画布与 Agent 协作机制，**大部分 UI 仍是占位或临时实现**，视觉设计、交互和功能接口均可能调整。它不是稳定的正式产品，暂不保证版本间兼容性。请保留重要项目的独立备份。
+
+**This project is still in early development. Most of the UI is placeholder implementation.** Visual design, interactions, and interfaces are subject to change. This is an experimental release, not a production-ready application.
+
 Agentlivecanvas 是供研究者、ChatGPT 和 Codex 共用的画布。它使用 SQLite 保存每个项目的主旨、画布、证据、讨论和版本。顶部「项目主旨」是研究目标与方向的入口，项目世界、管理判断和 MCP 读取同一份主旨。用顶部搜索按钮或 Ctrl+K 打开「搜索与定位」，可浏览当前画布或搜寻整个项目。
 
 在「编辑项目主旨」里可搜索并插入画布对象链接。保存后，点击链接即可定位相应的画布对象。Manager 和 Worker 的项目上下文会带上这些链接指向的对象摘要。主旨直接引用的要求、约束或决定变化或到期时，工作台会把受影响的既有任务列为待复核。
@@ -18,7 +24,17 @@ npm start
 
 工作台入口为 [127.0.0.1:4317](http://127.0.0.1:4317/)。默认数据库是 `data/project.sqlite`。点击左上方的项目名可创建、切换或导入项目。导入支持独立的项目 JSON 和包含附件的项目导出包。
 
-从「更多工作区入口」打开「本机运行」，可以查看 Agentlivecanvas 的主进程 PID、进程内活动和临时子进程的用途及父进程。外部 Worker 按项目显示已连接的监听和正在执行的任务数。终端按 Ctrl+C 会结束协作连接与临时工具、停止本机监听和计时，再关闭项目数据库。
+本机默认以独立后台进程运行，可在项目目录使用以下命令管理：
+
+```powershell
+npm run status
+npm restart
+npm stop
+```
+
+重启前请保存画布编辑。启动器只控制经过身份验证的本机实例，等待旧进程退出并释放数据库后再启动新进程；如果端口属于其他服务，会明确报错而不会结束无关进程。服务日志保存在 `data/service-4317.log`，本机控制凭据保存在被 Git 忽略的 `data/` 目录。不要将其公开或分享。若需要在终端直接调试，请先执行 `npm stop`，再使用 `npm run start:foreground`；此模式通过 Ctrl+C 退出。
+
+从「更多工作区入口」打开「本机运行」，可以查看 Agentlivecanvas 的主进程 PID、进程内活动和临时子进程的用途及父进程。外部 Worker 按项目显示已连接的监听和正在执行的任务数。正常停止会结束协作连接与临时工具、停止本机监听和计时，再关闭项目数据库。
 
 ## 研究空间
 

@@ -57,7 +57,7 @@
 [data-port-side="bottom"] .port-name { top: 16px; left: 50%; transform: translateX(-50%); }
 .canvas-context-menu {
   position: absolute; width: 212px; max-width: calc(100% - 12px); max-height: calc(100% - 12px);
-  overflow: auto; z-index: 15; background: var(--surface); border: 1px solid var(--line);
+  overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; z-index: 15; background: var(--surface); border: 1px solid var(--line);
   padding: 5px; border-radius: 7px; box-shadow: 0 6px 24px #00000018; color: var(--ink);
 }
 .canvas-context-menu button { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-radius: 3px; background: transparent; padding: 7px 8px; font-size: 12px; }

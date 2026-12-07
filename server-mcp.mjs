@@ -25,7 +25,7 @@ const capabilities = { tools: {} }
 const toolTextLimit = 80_000
 const dependencyPageLimit = 12
 const sdkPageLimit = 4
-const instructions = '围绕项目版本与对象 ID 共同研究。用 workbench_read 读取当前空间、选区或讨论，用 workbench_propose 把有明确依据的修改交给画布用户核对。'
+const instructions = '围绕项目版本与对象 ID 共同研究。用 workbench_read 读取当前空间、选区或讨论，用 workbench_propose 把有明确依据的修改交给画布用户核对。新增卡片时除非用户明确要求重排，否则不要移动或改动已有卡片的位置与尺寸，只需为新卡挑选最合适的位置与尺寸（按正文行数计算，参考 Hero / 支柱 / 核心 / 轻证据四档；尺寸反映内容与语义地位，同级并列允许等尺度，不强凑档数）；带文字标注的连线须留足弧长（约 120–230px，按字数递增）防止标注截断；优先用留白分组，除非用户明确要求否则不新建 groups（详见 docs/CANVAS_LAYOUT_GUIDE.md）。'
 const str = { type: 'string' }
 const idType = { ...str, maxLength: 96, pattern: '^[a-zA-Z0-9][a-zA-Z0-9_:-]{0,95}$' }
 const nullableId = { anyOf: [idType, { type: 'null' }] }
@@ -102,7 +102,7 @@ const patchSchema = object({
   revision: { type: 'integer', minimum: 0 },
   outline: object({ title: { ...str, maxLength: 160 }, text: { ...str, maxLength: 120000 } }),
   nodes: { ...rows, description: '节点或对象实例，每项为部分字段更新。常用字段 id、parentId、sourceId、text、kind、format、drawing、media、sources、experiment。使用 workbench_read 查看现存结构。' },
-  positions: { ...rows, description: '节点表现位置 id、x、y、w、h、angle、z。' },
+  positions: { ...rows, description: '节点表现位置 id、x、y、w、h、angle、z、groups。新增卡片时除非用户明确要求重排，否则不移动已有卡片，只为新卡选择最合适的位置与尺寸；尺寸反映内容和语义地位，同级并列允许等尺度，不强凑档数；带文字标注的连线须留足弧长（约 120–230px，按字数递增）确保标注完整显示不被截断；优先用留白分组，除非用户明确要求否则不新建 groups（详见 docs/CANVAS_LAYOUT_GUIDE.md）。' },
   relations: { ...rows, description: '连接 id、from、to，可指定 label 与端口。' }, groups: rows,
   removeNodes: ids, removeRelations: ids, removeGroups: ids, removeMessages: ids,
   thread: object({ id: idType, title: str, contextIds: ids }, ['id', 'title', 'contextIds']),

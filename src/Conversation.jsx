@@ -881,8 +881,13 @@ export function Conversation({ view, session, nodes, contextIds, setContextIds, 
               aria-describedby={codexHint ? 'discussion-codex-readiness' : undefined}>
               {activeAction === 'codex' ? uiText('提交中…') : 'Codex'}
             </button>}
-            <SymbolAction ref={noteSubmit} type="submit" name="send" size={19} className="discussion-note-submit"
-              label={uiText("保存讨论笔记")} title={uiText("保存讨论笔记（Enter）")} aria-keyshortcuts="Enter" disabled={!canSubmit}/>
+            <button ref={noteSubmit} type="submit" className="discussion-note-submit"
+              aria-label={uiText("保存讨论笔记")} title={uiText("保存讨论笔记（Enter）")} aria-keyshortcuts="Enter" disabled={!canSubmit}>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 19V5.5M6 11.5l6-6 6 6"/>
+              </svg>
+            </button>
           </div>
         </div>
       </form>

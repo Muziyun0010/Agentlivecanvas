@@ -32,20 +32,20 @@ export function arrangePorts(ports, selectedSides = Object.keys(sides)) {
 }
 
 export const colorSwatches = [
-  '#1b202b', '#26364d', '#203b3a', '#343049', '#40352a',
-  '#432f3c', '#2b3b31', '#283b49', '#505a6b', '#e1e7f0',
+  '#1a3366', '#1e4596', '#174b7a', '#145463', '#16544d',
+  '#3c3085', '#7a2b40', '#df9f5d', '#e5ca78', '#96cbd4',
 ]
 const kindColors = {
-  note: '#222839', question: '#41302d', evidence: '#244050',
-  decision: '#293b64', ir: '#3b2c56',
-  hypothesis: '#403250', requirement: '#263653', constraint: '#432e3c',
-  reference: '#29354b', code: '#2c2f48', research: '#21374d', suggestion: '#49342c',
+  note: '#1a3366', question: '#e5ca78', evidence: '#145463',
+  decision: '#1e4596', ir: '#3c3085',
+  hypothesis: '#4b358f', requirement: '#174b7a', constraint: '#7a2b40',
+  reference: '#234a73', code: '#23336e', research: '#16544d', suggestion: '#df9f5d',
 }
 const kindAccents = {
-  note: '#a4b1c8', question: '#e6c18b', evidence: '#8bd0bc',
-  decision: '#91baff', ir: '#c1abf2',
-  hypothesis: '#c9aff0', requirement: '#93bfff', constraint: '#f0acaa',
-  reference: '#a4c6d9', code: '#a6b5e8', research: '#91cdd9', suggestion: '#e5b178',
+  note: '#8fc5ff', question: '#f6d66b', evidence: '#7ceee6',
+  decision: '#96ceff', ir: '#c7b2ff',
+  hypothesis: '#d4bdff', requirement: '#84d2ff', constraint: '#ff9ea8',
+  reference: '#96cbd4', code: '#a6beff', research: '#7be8c9', suggestion: '#f5b868',
 }
 export const isHexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 export function notePalette(kind, color) {
@@ -54,9 +54,10 @@ export function notePalette(kind, color) {
   const l = rgb.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
   const luminance = .2126*l[0] + .7152*l[1] + .0722*l[2]
   const dark = luminance < .179
-  return { bg, dark, ink: dark ? '#f0f3fa' : '#151924',
-    muted: dark ? 'rgba(233,239,250,.76)' : 'rgba(21,25,36,.78)',
-    accent: dark ? kindAccents[kind] ?? kindAccents.note : '#293e62' }
+  const accent = kindAccents[kind] ?? kindAccents.note
+  return { bg, dark, ink: dark ? '#f5f9ff' : '#121826',
+    muted: dark ? 'rgba(238,244,255,.84)' : 'rgba(18,24,38,.78)',
+    accent, cardAccent: dark ? accent : '#1a366b' }
 }
 
 export const portIdFor = (edge, direction) =>

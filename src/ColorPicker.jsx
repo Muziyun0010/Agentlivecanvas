@@ -6,10 +6,10 @@ import { SymbolAction } from './Glyph.jsx'
 const limit = (value, max = 1) => Math.max(0, Math.min(max, value))
 const stop = event => event.stopPropagation()
 export const drawingColorPresets = [
-  [uiText('白'), '#ffffff'], [uiText('炭黑'), '#17181c'], [uiText('朱红'), '#e25c58'], [uiText('琥珀黄'), '#ebc34c'],
-  [uiText('叶绿'), '#64ac69'], [uiText('天空蓝'), '#5da7e0'], [uiText('紫罗兰'), '#9073cf'], [uiText('玫粉'), '#d875a5'],
-  [uiText('雾灰'), '#b7bdc7'], [uiText('板岩灰'), '#68707c'], [uiText('珊瑚橙'), '#e58c50'], [uiText('暖白'), '#f4eee6'],
-  [uiText('橄榄绿'), '#85894f'], [uiText('青绿'), '#43a9a3'], [uiText('靛蓝'), '#435cb0'], [uiText('赭棕'), '#935e49'],
+  [uiText('月白'), '#f4f8ff'], [uiText('星夜黑'), '#141926'], [uiText('星夜群青'), '#2d63d6'], [uiText('向日葵金'), '#f2cf5b'],
+  [uiText('杏花松石'), '#39b5bd'], [uiText('鸢尾堇紫'), '#7b66e0'], [uiText('绯红葡萄'), '#d64b65'], [uiText('咖啡馆琥珀'), '#ef9d4f'],
+  [uiText('杏花晴空'), '#9fd7dc'], [uiText('普鲁士蓝'), '#1e3a73'], [uiText('柏树翡翠'), '#2a9d7f'], [uiText('罗纳河青'), '#3688c9'],
+  [uiText('暮光紫'), '#a58cf5'], [uiText('麦田暖黄'), '#f7e097'], [uiText('珊瑚霞'), '#eb7488'], [uiText('星尘银'), '#b8c8df'],
 ]
 
 export function hexToHsv(hex, previousHue = 0) {

@@ -12,15 +12,18 @@
 .research-note .note-description[data-experiment="true"] {
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .research-note .note-description.folded-text { visibility: hidden; }
 .canvas-context-menu { overflow: auto; }
 
 .canvas-group {
-  border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--prism-seam) 78%, transparent);
+  background: color-mix(in srgb, var(--surface) 14%, transparent);
+  border-radius: 12px;
   pointer-events: none;
+  transition: height var(--sw-dur-med, 240ms) var(--sw-ease-out, var(--ease)),
+    border-color var(--sw-dur-fast, 160ms) var(--sw-ease-out, var(--ease));
 }
 .canvas-group[data-collapsed="true"] { height: 38px !important; }
 .canvas-group-title {
@@ -29,12 +32,20 @@
   left: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   pointer-events: auto;
+  transition: top var(--sw-dur-med, 240ms) var(--sw-ease-out, var(--ease)),
+    left var(--sw-dur-med, 240ms) var(--sw-ease-out, var(--ease));
 }
 .canvas-group[data-collapsed="true"] .canvas-group-title { top: 6px; left: 9px; }
-.canvas-group-title button { padding: 0 3px; border: 0; background: transparent; color: var(--secondary); white-space: nowrap; font-size: 11px; }
-.canvas-group-title button:hover, .canvas-group-title button:focus-visible { color: var(--ink); }
+.canvas-group-title button {
+  padding: 2px 6px; border: 0; border-radius: 5px; background: transparent; color: var(--secondary); white-space: nowrap; font-size: 11px;
+  transition: color var(--sw-dur-fast, 160ms) var(--sw-ease-out, var(--ease)),
+    background-color var(--sw-dur-fast, 160ms) var(--sw-ease-out, var(--ease));
+}
+.canvas-group-title button:hover, .canvas-group-title button:focus-visible {
+  color: var(--ink); background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
 .canvas-group-title button:disabled { opacity: .7; }
 
 .collaboration-participant, .collaboration-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
@@ -46,6 +57,86 @@
 .research-reading-brief { max-height: 9.5em; overflow: hidden; }
 .research-source-unavailable { color: var(--muted); }
 .appearance-options .inspect-value-line { margin-bottom: 12px; }
+/* Optical rail diamond-prism switch aligned to codex-chatops */
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: block;
+  flex: none;
+  inline-size: 38px;
+  block-size: 18px;
+  margin: 0;
+  border-radius: 3.5px;
+  border: 1px solid var(--opt-rim);
+  background: color-mix(in srgb, var(--canvas) 62%, transparent);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .28);
+  transform: none;
+  cursor: pointer;
+  transition: border-color .22s ease, background-color .22s ease, box-shadow .24s ease;
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  inset: 50% 6px auto;
+  inline-size: auto;
+  block-size: 1px;
+  height: 1px;
+  border-radius: 0;
+  opacity: 1;
+  scale: 1;
+  transform: none;
+  background: linear-gradient(90deg, var(--opt-hairline), var(--opt-rim), var(--opt-hairline));
+  box-shadow: none;
+  pointer-events: none;
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 1.5px;
+  border: 1.2px solid var(--opt-rim-top);
+  background: var(--canvas);
+  transform: translate(5px, -50%) rotate(45deg);
+  transition: transform .32s cubic-bezier(.16, 1, .3, 1), background-color .22s ease, border-color .22s ease, box-shadow .26s ease;
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:not(:checked):not(:disabled):hover {
+  border-color: var(--opt-steel);
+  background: color-mix(in srgb, var(--opt-steel) 10%, rgba(6, 10, 18, .65));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .28), 0 0 8px color-mix(in srgb, var(--opt-steel) 20%, transparent);
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:not(:checked):not(:disabled):hover::before {
+  opacity: 1;
+  scale: 1;
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:checked {
+  border-color: var(--opt-steel);
+  background: var(--opt-active-wash);
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--opt-steel) 22%, transparent), 0 0 12px color-mix(in srgb, var(--opt-steel) 16%, transparent);
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:checked:not(:disabled):hover {
+  border-color: #d8f2ff;
+  background: color-mix(in srgb, var(--opt-steel) 22%, rgba(8, 16, 30, .75));
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--opt-steel) 32%, transparent), 0 0 15px color-mix(in srgb, var(--opt-steel) 28%, transparent);
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:checked::before {
+  opacity: 1;
+  scale: 1;
+  box-shadow: none;
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:checked::after {
+  transform: translate(24px, -50%) rotate(45deg);
+  background: var(--opt-rim-top);
+  border-color: var(--opt-rim-top);
+  box-shadow: 0 0 8px var(--opt-glow), 0 0 14px color-mix(in srgb, var(--opt-steel) 48%, transparent);
+}
+.inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:focus-visible {
+  outline: 1px solid var(--glass-cyan);
+  outline-offset: 2px;
+}
 :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
   animation-duration: .001ms !important;
   transition-duration: .001ms !important;

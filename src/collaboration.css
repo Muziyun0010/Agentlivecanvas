@@ -1,5 +1,71 @@
-.collaboration-fold { border-block-start: 1px solid var(--line); }
-.collaboration-fold > summary { padding-block: 6px; }
+.collaboration-pane .pane-connection {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 0 8px;
+  margin-block: 0 4px;
+  border: 0;
+  border-block-end: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 0;
+  background: transparent;
+  font-size: 11px;
+  color: var(--muted);
+}
+.collaboration-pane .pane-connection[data-connected="true"] {
+  color: color-mix(in srgb, var(--online) 76%, var(--secondary));
+}
+.collaboration-pane .pane-section { margin-block: 14px 16px; }
+.collaboration-pane .pane-section > h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block: 0 8px;
+}
+.collaboration-pane .pane-section > h3 > small {
+  margin-inline-start: auto;
+  font: 10.5px/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.collaboration-proposal {
+  margin-inline: 0;
+  width: 100%;
+  padding: 9px 11px;
+  margin-block-end: 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .028);
+  border: 1px solid rgba(255, 255, 255, .06);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.collaboration-proposal::before { display: none; }
+.collaboration-proposal > svg {
+  order: 2;
+  margin-inline-start: auto;
+  opacity: .45;
+  transition: opacity 160ms ease, transform 180ms var(--ease-out), color 160ms ease;
+}
+.collaboration-proposal:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, .055);
+  border-color: rgba(255, 255, 255, .12);
+}
+.collaboration-proposal:is(:hover, :focus-visible) > svg,
+.collaboration-proposal[aria-expanded="true"] > svg { opacity: .9; }
+.collaboration-proposal[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .03));
+  border-color: color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, .08));
+}
+.collaboration-proposal .inspect-item-text { gap: 3px; }
+.collaboration-proposal .inspect-item-text > strong { font-size: 12px; font-weight: 560; color: var(--ink); }
+.collaboration-proposal .inspect-item-text > small { font-size: 10.5px; color: var(--muted); }
+.collaboration-fold { border-block-start: 1px solid rgba(255, 255, 255, .06); }
+.collaboration-fold > summary > small {
+  margin-inline-start: auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font: 10.5px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
 .collaboration-pane :is(.pane-section h3, .collaboration-fold > summary) > small {
   color: var(--muted); font-size: 11px; font-weight: 400; margin-inline-start: 4px;
 }

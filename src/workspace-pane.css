@@ -4,15 +4,22 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.pane-heading { display: grid; gap: 4px; margin-block-end: 13px; }
-.pane-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-pane { animation: sw-pane-in 210ms var(--ease-out) both; }
+}
+.pane-heading {
+  display: grid; gap: 4px;
+  padding-block-end: 10px; margin-block-end: 12px;
+  border-block-end: 1px solid rgba(255, 255, 255, .06);
+}
+.pane-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .pane-identity { min-inline-size: 0; }
 .pane-title h2 {
   color: var(--ink);
-  font-size: 21px;
-  font-weight: 610;
-  line-height: 1.32;
-  letter-spacing: -.023em;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -.01em;
 }
 .pane-context { margin-block-start: 3px; color: var(--muted); font-size: 11px; }
 .pane-heading-actions { display: flex; flex: none; align-items: center; margin-block-start: -2px; margin-inline-end: -5px; }
@@ -27,10 +34,15 @@
   color: var(--glass-cyan);
   text-align: start;
   line-height: inherit;
+  transition: color 160ms ease, text-shadow 160ms ease, transform 120ms var(--ease-spring), opacity 160ms ease;
 }
 .pane-command > .ui-symbol { flex: none; align-self: center; }
 .pane-command[data-tone="muted"] { color: var(--muted); }
-.pane-command:not(:disabled):is(:hover, :focus-visible), .pane-command[aria-pressed="true"] { color: var(--scan-color); }
+.pane-command:not(:disabled):is(:hover, :focus-visible), .pane-command[aria-pressed="true"] {
+  color: var(--ink);
+  text-shadow: 0 0 10px var(--opt-glow);
+}
+.pane-command:not(:disabled):active { transform: scale(.96); }
 .pane-actions { display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: baseline; margin-block: 6px; }
 .pane-form { display: grid; gap: 8px; min-inline-size: 0; margin-block: 7px 12px; }
 .pane-form label { display: grid; gap: 3px; min-inline-size: 0; }
@@ -39,36 +51,94 @@
   min-inline-size: 0;
   padding: 3px 0;
   border: 0;
-  border-block-end: 1px solid var(--prism-seam, var(--line));
+  border-block-end: 1px solid var(--opt-hairline, var(--prism-seam, var(--line)));
   border-radius: 0;
   background: none;
   color: var(--ink);
   font: inherit;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.pane-field:focus-visible, .pane-form :is(input:not([type="checkbox"], [type="radio"], [type="file"], .choice-form-value), textarea):focus-visible {
+  outline: none;
+  border-block-end-color: var(--opt-steel);
+  box-shadow: 0 1px 0 0 color-mix(in srgb, var(--opt-steel) 42%, transparent);
 }
 .pane-form textarea { resize: vertical; }
 .pane-form .pane-actions { margin-block: 0; }
 .pane-form button[type="submit"] { justify-self: start; }
 .pane-section { margin-block: 13px; min-inline-size: 0; }
-.pane-section h3 { margin-block: 0 4px; color: var(--ink); font-size: 13px; font-weight: 590; }
+.pane-section h3 {
+  margin-block: 0 6px; color: var(--muted);
+  font-size: 11px; font-weight: 600; letter-spacing: .04em;
+}
 .pane-connection { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
 .pane-connection[data-connected="true"] .status-dot { color: var(--online); }
-.workspace-pane :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--accent); }
+.workspace-pane input[type="radio"] { accent-color: var(--accent); }
 .pane-fold { min-inline-size: 0; }
-.pane-fold summary { cursor: pointer; padding-block: 4px; }
-.pane-fold summary::marker { color: var(--muted); }
-.pane-fold summary:is(:hover, :focus-visible), .pane-fold[open] > summary { color: var(--ink); }
+.pane-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+  padding-block: 8px;
+  color: var(--secondary);
+  font-size: 12px;
+  transition: color 160ms ease;
+}
+.pane-fold summary::-webkit-details-marker { display: none; }
+.pane-fold summary::before {
+  content: "";
+  flex: none;
+  inline-size: 5px;
+  block-size: 5px;
+  margin-inline-start: 2px;
+  border-inline-end: 1.3px solid var(--muted);
+  border-block-end: 1.3px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 180ms var(--ease-out), border-color 160ms ease;
+}
+.pane-fold[open] > summary::before {
+  transform: rotate(45deg);
+  border-color: var(--opt-steel);
+}
+.pane-fold summary:is(:hover, :focus-visible), .pane-fold[open] > summary {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pane-fold::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: block-size 260ms var(--ease-soft-collapse), opacity 180ms ease, content-visibility 260ms allow-discrete;
+  }
+  .pane-fold[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+    transition: block-size 320ms var(--ease-soft-expand), opacity 210ms ease, content-visibility 320ms allow-discrete;
+  }
+}
 .pane-fold :is(summary, dt, dd) { overflow-wrap: anywhere; }
 .pane-changes { display: grid; gap: 2px; }
-.pane-changes > li { display: flex; align-items: flex-start; gap: 7px; min-inline-size: 0; }
-.pane-changes input { flex: none; margin: 7px 0 0; }
+.pane-changes > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-inline-size: 0;
+  padding: 1px 6px 1px 4px;
+  border-radius: 5px;
+  transition: background-color 140ms ease;
+}
+.pane-changes > li:hover { background: rgba(255, 255, 255, .028); }
+.pane-changes > li > input[type="checkbox"] { --checkbox-size: 10px; flex: none; margin: 11px 2px 0 3px; }
 .pane-changes details { flex: 1; }
 .pane-change-type { color: var(--muted); font-size: 11px; }
 .pane-change-type[data-operation="add"] { color: var(--online); }
 .pane-change-type[data-operation="remove"] { color: var(--error); }
 .pane-changes dl { display: grid; gap: 7px; margin: 3px 0 8px 11px; }
 .pane-changes dt { color: var(--muted); font-size: 11px; }
-.pane-change-field { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.pane-change-field input { margin: 0; }
+.pane-change-field { display: inline-flex; align-items: center; gap: 9px; padding-block: 2px; cursor: pointer; }
+.pane-change-field input[type="checkbox"] { --checkbox-size: 9px; margin: 0 2px; }
 .pane-change-field:has(:disabled) { cursor: default; }
 .pane-changes :is(del,ins) { display: block; padding-inline-start: 7px; border-inline-start: 1px solid currentColor; white-space: pre-wrap; }
 .pane-changes del { color: var(--error); text-decoration-thickness: 1px; }

@@ -6,7 +6,6 @@
   overflow: auto;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  scrollbar-width: thin;
 }
 .repository-excerpt li { padding: 1px 4px; }
 .repository-excerpt li::marker { color: var(--muted); }

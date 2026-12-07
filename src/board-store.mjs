@@ -118,13 +118,13 @@ function researchNote(view) {
       const maxWidth = Math.max(1, node.w - inset * 2)
       const text = node.content ?? ''
       ctx.textBaseline = 'middle'
-      ctx.fillStyle = colors.accent
+      ctx.fillStyle = colors.cardAccent
       ctx.font = `600 ${meta}px ${fonts.sans}`
       const metaY = top + metaLine / 2
       const marker = kind === 'suggestion' ? 12 : 0
       const attention = noteAttention(node)
       if (marker) {
-        ctx.strokeStyle = colors.accent
+        ctx.strokeStyle = colors.cardAccent
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.moveTo(inset + 2, metaY - 3)
@@ -137,7 +137,7 @@ function researchNote(view) {
       if (attention) {
         const statusX = inset + marker + ctx.measureText(kindLabel + ' · ').width
         const room = inset + maxWidth - statusX
-        ctx.fillStyle = noteAttentionColor
+        ctx.fillStyle = colors.dark ? noteAttentionColor : '#7c4106'
         if (room > 0) ctx.fillText(ellipsize(ctx, attentionLabels[attention], room), statusX, metaY, room)
       }
       ctx.fillStyle = colors.ink

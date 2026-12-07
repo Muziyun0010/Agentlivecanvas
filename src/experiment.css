@@ -80,6 +80,12 @@
   border: 0;
   border-radius: 50%;
   background: var(--experiment-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--experiment-accent) 20%, transparent);
+  transition: transform 160ms var(--ease-spring), box-shadow 160ms ease;
+}
+.experiment-range:hover::-webkit-slider-thumb {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--experiment-accent) 26%, transparent);
 }
 .experiment-range::-moz-range-thumb {
   width: 9px;
@@ -87,6 +93,7 @@
   border: 0;
   border-radius: 50%;
   background: var(--experiment-accent);
+  transition: transform 160ms var(--ease-spring), box-shadow 160ms ease;
 }
 
 .experiment-parameter input[type="number"] {
@@ -176,9 +183,10 @@
   border-radius: 0;
   background: transparent;
   color: inherit;
+  transition: color 160ms ease, border-color 160ms ease, text-shadow 160ms ease;
 }
 .experiment-results button[aria-pressed="true"] { border-block-end: 1px solid var(--experiment-accent); }
-.experiment-results button:hover, .experiment-view summary:hover { color: var(--experiment-ink); }
+.experiment-results button:hover, .experiment-view summary:hover { color: var(--experiment-ink); text-shadow: 0 0 9px var(--opt-glow); }
 
 .experiment-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 11px; }
 .experiment-command { align-self: flex-start; padding: 3px 0; min-block-size: 24px; color: var(--experiment-accent); }
@@ -250,8 +258,8 @@
 .experiment-import[data-disabled="true"] { opacity: .5; cursor: wait; }
 .experiment-draft-preview { border-block-start: 1px solid var(--line); padding-block-start: 6px; }
 .experiment-draft-preview > span { color: var(--muted); font-size: 11px; }
-.experiment-draft-conditions { display: flex; align-items: center; gap: 5px; min-block-size: 24px; }
-.experiment-draft-conditions input { margin: 0; accent-color: var(--accent); }
+.experiment-draft-conditions { display: inline-flex; align-items: center; gap: 9px; min-block-size: 24px; }
+.experiment-draft-conditions input[type="checkbox"] { --checkbox-size: 10px; }
 
 .experiment-sweep :is(.pane-form, .experiment-sweep-field, .experiment-sweep-results) { display: grid; gap: 4px; min-width: 0; }
 .experiment-sweep .experiment-samples thead th:first-child { width: 42%; }

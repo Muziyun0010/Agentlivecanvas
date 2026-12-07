@@ -10,11 +10,17 @@
   min-inline-size: 0;
   padding: 3px 0;
   border: 0;
-  border-block-end: 1px solid var(--prism-seam, var(--line));
+  border-block-end: 1px solid var(--opt-hairline, var(--prism-seam, var(--line)));
   border-radius: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.ir-edit :is(input:not([type='file'], [type='checkbox']), textarea):focus-visible {
+  outline: none;
+  border-block-end-color: var(--opt-steel);
+  box-shadow: 0 1px 0 0 color-mix(in srgb, var(--opt-steel) 42%, transparent);
 }
 .ir-edit .choice-control { inline-size: 100%; min-inline-size: 0; }
 .ir-edit textarea { resize: vertical; }

@@ -1,6 +1,6 @@
 .research-content {
   min-inline-size: 0;
-  color: var(--secondary);
+  color: var(--node-muted, var(--secondary));
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -40,7 +40,6 @@
 .research-content :not(pre) > code { color: var(--node-accent, var(--glass-cyan)); }
 .research-content pre, .research-table {
   overflow: auto;
-  scrollbar-width: thin;
 }
 .research-content pre {
   padding: .45em .6em;
@@ -59,7 +58,23 @@
 .research-content th { color: var(--node-ink, var(--ink)); }
 .research-content table { border-collapse: collapse; inline-size: max-content; max-inline-size: 100%; }
 .research-content img { display: block; max-inline-size: 100%; max-block-size: 280px; object-fit: contain; }
-.research-note .research-content { line-height: var(--note-body-line); }
+.research-note .research-content {
+  color: var(--node-muted);
+  line-height: var(--note-body-line);
+}
+.research-note .research-content :is(strong, b) { color: var(--node-ink); }
+.research-note[data-tone="light"] .research-content pre {
+  background: color-mix(in srgb, var(--node-ink) 9%, transparent);
+  color: var(--node-ink);
+}
+.research-note[data-tone="light"] .research-content :is(td, th, hr) {
+  border-block-end-color: color-mix(in srgb, var(--node-ink) 20%, transparent);
+  border-block-start-color: color-mix(in srgb, var(--node-ink) 20%, transparent);
+}
+.research-note[data-tone="light"] .research-code-keyword { color: #5438c7; }
+.research-note[data-tone="light"] .research-code-string { color: #0e6b5c; }
+.research-note[data-tone="light"] .research-code-number { color: #9c4a0a; }
+.research-note[data-tone="light"] .research-code-comment { color: rgba(18, 24, 38, .58); }
 .research-note .research-content img { max-block-size: 180px; }
 .research-media { list-style: none; padding: 0; }
 .research-link {
@@ -105,7 +120,7 @@
 }
 .research-source-form textarea { resize: vertical; }
 .research-source-form :is(input, textarea):focus-visible { outline: 1px solid var(--glass-cyan); }
-.research-source-form .research-reference-insert { display: flex; align-items: center; gap: 6px; }
+.research-source-form .research-reference-insert { display: inline-flex; align-items: center; gap: 9px; }
 .research-reference-excerpt { margin: 0; max-block-size: 8em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .research-source-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; }
 .research-source-actions button { min-block-size: 25px; padding: 3px 0; border: 0; background: none; color: var(--muted); }

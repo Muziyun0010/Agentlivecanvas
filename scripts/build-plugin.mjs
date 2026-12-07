@@ -108,6 +108,7 @@ async function publishBuild(stage, packageName) {
     if (!existing.isDirectory() || await realpath(destination) !== destination) throw Error('插件构建目录必须是本项目中的普通目录。')
     const files = await packageFiles(destination)
     const record = files.includes(marker) && JSON.parse(await readFile(join(destination, marker), 'utf8'))
+    // Accept a verified package from before the rename so it can be upgraded safely.
     if (![packageName, 'research-workbench'].includes(record?.name) ||
       JSON.stringify(record.files) !== JSON.stringify(files.filter(file => file !== marker))) {
       throw Error('已有 dist-plugin 包含本脚本未生成的内容，请先保留该目录。')

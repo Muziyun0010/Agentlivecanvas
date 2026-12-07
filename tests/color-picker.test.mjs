@@ -81,7 +81,7 @@ test('the visual plane, hue keys, cancellation and HEX use one current paint col
   assert.equal(hex().value, committed)
   assert.equal(chosen.at(-1), committed)
 
-  const red = '#e25c58'
+  const red = '#d64b65'
   assert.equal(swatch(red)['aria-pressed'], false)
   swatch(red).onClick()
   assert.equal(chosen.at(-1), red)

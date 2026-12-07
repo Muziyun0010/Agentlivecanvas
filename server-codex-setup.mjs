@@ -2,7 +2,7 @@ import { constants } from 'node:fs'
 import { lstat, mkdir, open, realpath } from 'node:fs/promises'
 import { isAbsolute, join, parse, resolve } from 'node:path'
 import { CollaborationError } from './server-collaboration.mjs'
-import { workbenchMcpName } from './src/local-mcp.mjs'
+import { legacyWorkbenchMcpName, workbenchMcpName } from './src/local-mcp.mjs'
 
 const maxConfigBytes = 128 * 1024
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -60,7 +60,7 @@ function matchingEndpoint(value, desired) {
   } catch { return false }
 }
 
-function configState(bytes, desired) {
+function configStateForName(bytes, desired, name) {
   const fields = new Map(), pending = []
   let section = [], targetTable = false, targetPresent = false
   for (const raw of decoder.decode(bytes).split(/\r?\n/)) {
@@ -73,8 +73,8 @@ function configState(bytes, desired) {
       if (!table) throw cannotEdit()
       section = keyPath(table[1])
       if (section[0] !== 'mcp_servers') continue
-      if (!standard && (section.length === 1 || section[1] === workbenchMcpName)) return 'conflict'
-      if (section[1] !== workbenchMcpName) continue
+      if (!standard && (section.length === 1 || section[1] === name)) return 'conflict'
+      if (section[1] !== name) continue
       targetPresent = true
       if (section.length === 2) {
         if (targetTable) return 'conflict'
@@ -85,7 +85,7 @@ function configState(bytes, desired) {
     const entry = assignment.exec(line)
     if (!entry) throw cannotEdit()
     const path = [...section, ...keyPath(entry[1])]
-    if (path[0] === 'mcp_servers' && (path.length === 1 || path[1] === workbenchMcpName)) {
+    if (path[0] === 'mcp_servers' && (path.length === 1 || path[1] === name)) {
       if (path.length <= 2) return 'conflict'
       targetPresent = true
       if (path.length === 3) {
@@ -99,6 +99,14 @@ function configState(bytes, desired) {
   if (!targetPresent) return 'available'
   return matchingEndpoint(fields.get('url'), desired) && !fields.has('command') &&
     (!fields.has('enabled') || fields.get('enabled') === 'true') ? 'ready' : 'conflict'
+}
+
+function configState(bytes, desired) {
+  const current = configStateForName(bytes, desired, workbenchMcpName)
+  const legacy = configStateForName(bytes, desired, legacyWorkbenchMcpName)
+  // Never overwrite or duplicate an existing connection under either name.
+  if (current === 'conflict' || legacy === 'conflict') return 'conflict'
+  return current === 'ready' || legacy === 'ready' ? 'ready' : 'available'
 }
 
 async function statIfPresent(path) {

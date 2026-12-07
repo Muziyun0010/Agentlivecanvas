@@ -25,9 +25,9 @@ export function nodePrism(colors){
   const dark=colors.dark!==false
   return {
     body:dark?[
-      [0,mixColor('#212634',colors.bg,.60)],
-      [.52,mixColor('#141821',colors.bg,.63)],
-      [1,mixColor('#0e1119',colors.bg,.48)],
+      [0,mixColor(colors.bg,'#ffffff',.09)],
+      [.52,colors.bg],
+      [1,mixColor(colors.bg,'#050814',.38)],
     ]:[[0,mixColor(colors.bg,'#ffffff',.14)],[.52,colors.bg],[1,mixColor(colors.bg,'#9299b2',.16)]],
     rim:dark?[[0,rgba('#daebff',.28)],[.42,rgba(colors.accent,.28)],[1,rgba('#a1b3d1',.09)]]
       :[[0,rgba('#ffffff',.70)],[.5,rgba(colors.accent,.40)],[1,rgba('#323c56',.30)]],
@@ -36,10 +36,22 @@ export function nodePrism(colors){
   }
 }
 
-export const nodeBubbleFoil = [[.19,'#437eed00'],[.34,'#569bff1b'],[.46,'#66b9ff36'],
-  [.54,'#7188f43b'],[.62,'#9986ec2e'],[.72,'#be9bf417'],[.86,'#be9bf400']]
-export const nodeBubbleRipple = [[0,'#7296fa00'],[.43,'#7296fa00'],[.66,'#7a92f21c'],
-  [.75,'#8dcfff3d'],[.88,'#9eaff617'],[1,'#9eaff600']]
+export const nodeBubbleFoil = [
+  [.08, '#68e0ff00'],
+  [.26, '#68e0ff38'],
+  [.43, '#c498ff42'],
+  [.58, '#ffd4a836'],
+  [.74, '#76eae038'],
+  [.92, '#76eae000'],
+]
+export const nodeBubbleRipple = [
+  [0, '#68e0ff00'],
+  [.28, '#68e0ff00'],
+  [.52, '#c498ff32'],
+  [.68, '#ffd4a84a'],
+  [.84, '#76eae02e'],
+  [1, '#76eae000'],
+]
 
 export function nodeBubbleLayers(w,h,surface){
   const { pose, foilPoint, foilLevel=0, contact, buoy } = surface ?? {}
@@ -67,17 +79,21 @@ export function paintNodePrism(ctx,w,h,shape,colors,{focus=0,surface=null}={}){
     ctx.fillStyle = rgba('#05060a',shade)
     draw('fill')
   }
-  if (foil.opacity > .012) {
-    ctx.globalAlpha = alpha * foil.opacity
-    ctx.fillStyle = gradient(ctx,foil.x1,foil.y1,foil.x2,foil.y2,nodeBubbleFoil)
-    draw('fill')
-  }
-  if(ripple.opacity>0&&ctx.createRadialGradient){
-    const g=ctx.createRadialGradient(ripple.x,ripple.y,0,ripple.x,ripple.y,ripple.radius)
-    for (const [offset,color] of nodeBubbleRipple) g.addColorStop(offset,color)
-    ctx.fillStyle=g
-    ctx.globalAlpha=alpha*ripple.opacity
-    draw('fill')
+  if (foil.opacity > .012 || ripple.opacity > 0) {
+    ctx.globalCompositeOperation = colors.dark === false ? 'overlay' : 'screen'
+    if (foil.opacity > .012) {
+      ctx.globalAlpha = alpha * foil.opacity
+      ctx.fillStyle = gradient(ctx,foil.x1,foil.y1,foil.x2,foil.y2,nodeBubbleFoil)
+      draw('fill')
+    }
+    if(ripple.opacity>0&&ctx.createRadialGradient){
+      const g=ctx.createRadialGradient(ripple.x,ripple.y,0,ripple.x,ripple.y,ripple.radius)
+      for (const [offset,color] of nodeBubbleRipple) g.addColorStop(offset,color)
+      ctx.fillStyle=g
+      ctx.globalAlpha=alpha*ripple.opacity
+      draw('fill')
+    }
+    ctx.globalCompositeOperation = 'source-over'
   }
   ctx.globalAlpha=alpha
   ctx.strokeStyle=gradient(ctx,0,0,w,h,m.rim)

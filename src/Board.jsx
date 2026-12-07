@@ -16,7 +16,7 @@ import { groupBounds } from './canvas-projection.mjs'
 import { clearEdgeLabel, detachSuggestionCopy, duplicateObjects, objectRemovalProblem, portEdges, removeObjects } from './editor-actions.mjs'
 import { requestPortRemoval } from './EditorControls.jsx'
 import { attachNodeFluid, visualContour, visualWorldPort, visualLocalPort } from './node-fluid.mjs'
-import { useTransientDismiss } from './transient-ui.mjs'
+import { usePanelPresence, useTransientDismiss } from './transient-ui.mjs'
 import { nodeBubbleFoil, nodeBubbleRipple, nodePrism } from './prism.mjs'
 import { Glyph, SymbolAction } from './Glyph.jsx'
 import { ColorPicker, drawingColorPresets } from './ColorPicker.jsx'
@@ -270,6 +270,7 @@ function NodeSkin({node,store,colors}){
 export function NoteCard({ id, store, selected, childrenCount, open, tier, onMenu, onInspect, projectId }) {
   const node = useNode(id)
   const [properties, setProperties] = useState(false)
+  const propertiesPresent = usePanelPresence(properties, 180)
   const propertyArea = useRef(null)
   const propertyTrigger = useRef(null)
   useTransientDismiss(properties,target=>propertyArea.current?.contains(target)||propertyTrigger.current?.contains(target),
@@ -363,9 +364,9 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
   }
   return <article className="research-note" data-note-id={id} data-selected={selected}
     data-space-drop={node.data.sourceId ?? id}
-    data-kind={node.data.kind} data-folded={folded} style={{ '--body-height': bodyHeight + 'px',
+    data-kind={node.data.kind} data-folded={folded} data-tone={colors.dark ? 'dark' : 'light'} style={{ '--body-height': bodyHeight + 'px',
       '--note-top':top+'px','--note-bottom':bottom+'px','--note-gap':gap+'px',
-      '--node-surface':colors.bg,'--node-ink':colors.ink,'--node-muted':colors.muted,'--node-accent':colors.accent,
+      '--node-surface':colors.bg,'--node-ink':colors.ink,'--node-muted':colors.muted,'--node-accent':colors.cardAccent,
       '--title-lines':node.h>=150&&!folded?2:1 }}>
     <NodeSkin {...{node,store,colors}}/>
     <div className="note-surface-content">
@@ -375,7 +376,7 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
         onClick={() => suggestion ? onInspect(id) : setProperties(!properties)}>
         <i className="kind-symbol" aria-hidden="true"/>{kinds[node.data.kind]}</button>
         {attention ? <button className="card-control note-review stable-label" type="button"
-          style={{ '--note-review-ink': noteAttentionColor }} title={attentionLabels[attention] + uiText(' · 查看项目语义')}
+          style={{ '--note-review-ink': colors.dark ? noteAttentionColor : '#7c4106' }} title={attentionLabels[attention] + uiText(' · 查看项目语义')}
           onClick={() => onInspect(id)}>{attentionLabels[attention]}</button>
           : node.data.stable && <span className="stable-label">{uiText("· 已稳定")}</span>}</div>
       <div className="note-actions">
@@ -406,7 +407,7 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
       {hasExpandableContent && <button className="card-control more-text" data-available={Boolean(showExpand)}
         disabled={!showExpand} aria-hidden={!showExpand || undefined} onClick={expand}>{compact || overflow ? uiText('展开') : uiText('收起')}</button>}
     </div>
-    {properties && !suggestion && <div ref={propertyArea} className="note-properties">
+    {propertiesPresent && !suggestion && <div ref={propertyArea} className="note-properties" data-open={properties} inert={!properties}>
       <Choice aria-label={uiText("节点类型")} value={node.data.kind} onValueChange={editProperties}>
         {Object.entries(kinds).filter(([key]) => key !== 'suggestion').map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Choice>
       <button className="card-control" onClick={() => editProperties(undefined, !node.data.stable)}>
@@ -460,13 +461,13 @@ function ZoomControls({ changeZoom, fit }) {
   </div>
 }
 
-function BoardOverview({ store, viewport }) {
+function BoardOverview({ store, viewport, open = true }) {
   const canvas = useRef(null)
   useLayoutEffect(() => {
     const host = viewport.current?.querySelector('[data-canvas-host]')
     if (host) return attachBoardMinimap(canvas.current, host, store, accent)
   }, [store, viewport])
-  return <div className="board-overview" data-board-control>
+  return <div className="board-overview" data-open={open} inert={!open} data-board-control>
     <canvas ref={canvas} aria-label={uiText("小地图")}/>
     <span className="board-overview-limit">{uiText("对象过多，无法预览")}</span>
   </div>
@@ -518,6 +519,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
   const [temporaryEyedropper, setTemporaryEyedropper] = useState(false)
   const eyedropperRequest = useRef(null)
   const [map, setMap] = useState(false)
+  const mapPresent = usePanelPresence(map, 190)
   const [returnCamera, setReturnCamera] = useState(null)
   const bookmarkKey = viewBookmarkKey(view.world.id, scope)
   const [bookmark, setBookmark] = useState(() => {
@@ -545,6 +547,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
   const menuRef=useRef(null)
   const bookmarkMenu = menu?.bookmark
   const [help,setHelp]=useState(false)
+  const helpPresent = usePanelPresence(help, 180)
   const helpRef=useRef(null)
   const tier = level === 'hidden' ? 'structure' : level
   const onPresent = useCallback((camera, previous) => {
@@ -1190,7 +1193,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
         event.currentTarget.value = ''
         void addFiles(files, experimentImportPoint.current, 'experiment')
       }}/>
-      {map&&<BoardOverview store={store} viewport={viewport}/>}
+      {mapPresent&&<BoardOverview store={store} viewport={viewport} open={map}/>}
       {!liveNodes.length && <div className="empty-board">
         <h2>{uiText("这个空间还是空的")}</h2><p>{uiText("双击画布，或用下方工具新建便签。")}</p>
       </div>}
@@ -1264,7 +1267,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
           </div>
           <div className="board-help" ref={helpRef}>
             <SymbolAction name="help" label={uiText("画布快捷操作")} expanded={help} onClick={()=>setHelp(v=>!v)}/>
-            {help&&<div>{uiText("双击新建或编辑 · 拖动端口连线")}<br/>{uiText("B 手绘 · P 钢笔 · E 橡皮 · G 油漆桶 · V 选择")}<br/>{uiText("[ / ] 调节笔或橡皮半径")}<br/>{uiText("Alt 点击取色 · 手绘时按住 Shift 画直线")}<br/>{uiText("钢笔点击落点，拖出方向柄。Shift 约束角度，Alt 改转角，Enter 完成。")}<br/>{uiText("Shift 拖动缩放手柄保持比例")}<br/>{uiText("右键操作 · Delete 删除")}<br/>{uiText("滚轮平移 · Ctrl + 滚轮缩放")}<br/>{uiText("Shift 点选 · Ctrl + C / V 复制粘贴")}</div>}
+            {helpPresent&&<div className="board-help-popover" data-open={help} inert={!help}>{uiText("双击新建或编辑 · 拖动端口连线")}<br/>{uiText("B 手绘 · P 钢笔 · E 橡皮 · G 油漆桶 · V 选择")}<br/>{uiText("[ / ] 调节笔或橡皮半径")}<br/>{uiText("Alt 点击取色 · 手绘时按住 Shift 画直线")}<br/>{uiText("钢笔点击落点，拖出方向柄。Shift 约束角度，Alt 改转角，Enter 完成。")}<br/>{uiText("Shift 拖动缩放手柄保持比例")}<br/>{uiText("右键操作 · Delete 删除")}<br/>{uiText("滚轮平移 · Ctrl + 滚轮缩放")}<br/>{uiText("Shift 点选 · Ctrl + C / V 复制粘贴")}</div>}
           </div>
         </div>
       </div>

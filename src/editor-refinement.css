@@ -57,7 +57,7 @@
 [data-port-side="bottom"] .port-name { top: 16px; left: 50%; transform: translateX(-50%); }
 .canvas-context-menu {
   position: absolute; width: 212px; max-width: calc(100% - 12px); max-height: calc(100% - 12px);
-  overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; z-index: 15; background: var(--surface); border: 1px solid var(--line);
+  overflow: auto; overscroll-behavior: contain; z-index: 15; background: var(--surface); border: 1px solid var(--line);
   padding: 5px; border-radius: 7px; box-shadow: 0 6px 24px #00000018; color: var(--ink);
 }
 .canvas-context-menu button { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-radius: 3px; background: transparent; padding: 7px 8px; font-size: 12px; }
@@ -109,11 +109,13 @@
 .note-foot .more-text { opacity: .9; pointer-events: auto; margin-left: auto; color: var(--node-accent); }
 .research-note .note-foot [data-populated="true"] { color: var(--node-accent); }
 .research-note .port { opacity: 1; pointer-events: auto; width: 20px; height: 20px; }
-.port-name { opacity: 0; background: var(--panel); color: var(--ink); border: 1px solid var(--card-line); padding: 4px 6px; transition: opacity 100ms; }
+.port-name {
+  opacity: 0; background: var(--panel); color: var(--ink); border: 1px solid var(--card-line); padding: 3px 6px;
+  transition: opacity var(--sw-dur-fast, 160ms) var(--sw-ease-out, var(--ease)),
+    transform var(--sw-dur-fast, 160ms) var(--sw-ease-out, var(--ease));
+}
 .research-note:is(:hover,[data-selected="true"]) .port:hover .port-name,[data-linking] .port-name { opacity: 1; }
-.edge-actions { background: var(--panel); border-color: var(--card-line); border-radius: 0; }
-.note-properties { background: var(--surface); box-shadow: 0 5px 20px #0006; }
-.toast { box-shadow: 0 6px 20px #0006; }
+.edge-actions { border-radius: 8px; }
 .viewport [data-canvas-host]:focus-visible { outline:1px solid var(--card-line) !important; }
 .message-author { color:var(--secondary);font-weight:600; }
 .message.silverwolf .message-author { color:var(--accent); }

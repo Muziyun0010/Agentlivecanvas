@@ -69,6 +69,7 @@ function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, 
   toggleNavigator, choosePanel, projectCount, onTransfer, onAddFolder, folderPending, runtimeAvailable }) {
   const header = useRef(null), menu = useRef(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuPresent = usePanelPresence(menuOpen, 180)
   const insideMenu = target => menu.current?.contains(target)
   useTransientDismiss(menuOpen, insideMenu, () => setMenuOpen(false), { escapeFrom: target => !insideMenu(target) })
 
@@ -141,6 +142,10 @@ function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, 
           onClick={() => openSpace(node.id)} {...dropSpace(node.id)}>{titleOf(node)}</button>)}
         <span className="hud-current" aria-current="location" title={titleOf(current)}>{titleOf(current)}</span>
       </nav>}
+      <span className="save-indicator" role="status" data-status={status} title={`${statuses[status]} · r${world.revision}`}>
+        <span className="status-dot" aria-hidden="true"/>
+        <span className="hud-save-label">{status === 'saved' ? uiText('已保存') : statuses[status]}</span>
+      </span>
     </div>
     <ProjectOutlineSummary outline={world.outline} expanded={expanded('outline')} onOpen={() => choosePanel('outline')}/>
     <nav className="header-actions" aria-label={uiText("工作区操作")}>
@@ -155,16 +160,12 @@ function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, 
       <div className="workspace-menu-anchor" ref={menu} onKeyDown={menuKeys}>
         <SymbolAction name="more" label={uiText("更多工作区入口")} id="workspace-menu-toggle" expanded={menuOpen}
           aria-controls={menuOpen ? 'workspace-menu' : undefined} onClick={() => setMenuOpen(!menuOpen)}/>
-        {menuOpen && <div className="workspace-menu" id="workspace-menu" aria-label={uiText("工作台入口")}>
+        {menuPresent && <div className="workspace-menu" id="workspace-menu" data-open={menuOpen} inert={!menuOpen} aria-label={uiText("工作台入口")}>
           <div className="workspace-menu-compact">{menuEntry('world')}</div>
           {menuEntry('history')}{menuEntry('manager')}{menuEntry('workers')}{runtimeAvailable && menuEntry('runtime')}{menuEntry('appearance')}
         </div>}
       </div>
     </nav>
-    <span className="save-indicator" role="status" data-status={status} title={`${statuses[status]} · r${world.revision}`}>
-      <span className="status-dot" aria-hidden="true"/>
-      <span className="hud-save-label">{status === 'saved' ? uiText('已保存') : statuses[status]}</span>
-    </span>
   </header>
 }
 
@@ -241,6 +242,7 @@ function App() {
   const panelIntent = useRef(0)
   const panelPresent = usePanelPresence(panelOpen)
   const [navOpen, setNavOpen] = useState(false)
+  const navPresent = usePanelPresence(navOpen, 200)
   const [objectDrag, setObjectDrag] = useState(null)
   const [notice, setNotice] = useState('')
   const navToggle = useRef(null)
@@ -631,7 +633,7 @@ function App() {
             setNavOpen(!navOpen)
             if (matchMedia(compactWorkspace).matches) dismissPanel()
           }}/>
-        <SpaceNavigator {...{ world, scope, byParent, trail }} visible={navOpen} close={closeNavigator}
+        <SpaceNavigator {...{ world, scope, byParent, trail }} visible={navPresent} open={navOpen} close={closeNavigator}
           draggedIds={objectDrag?.projectId===world.id&&objectDrag.scope===scope?objectDrag.ids:undefined}
           onTransfer={moveObjects}
           openSpace={id => { closeNavigator(); openSpace(id) }}

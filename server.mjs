@@ -952,7 +952,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
         const { action, id, ...binding } = await readJson(req, 8192)
         if (action === 'pick' || action === 'bind') {
           if (!localWorkbenchAction(req.headers, origin)) {
-            return json(res, 403, { error: '请从本机同源的研究工作台添加文件夹。' })
+            return json(res, 403, { error: '请从本机同源的 Agentlivecanvas 添加文件夹。' })
           }
           if (id !== undefined || Object.keys(binding).some(key => action === 'pick' || !['directory', 'scope'].includes(key))) {
             throw new InputError('添加文件夹只接收本机目录和可选目标空间。')
@@ -976,7 +976,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
           } finally {
             res.removeListener('close', close)
             if (lifecycle.signal.aborted && !res.destroyed && !res.writableEnded) {
-              json(res, 503, { error: '研究工作台正在关闭。' })
+              json(res, 503, { error: 'Agentlivecanvas 正在关闭。' })
             }
           }
           return
@@ -991,7 +991,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
         }
         if (action === 'sample' || action === 'unpin') {
           if (!localWorkbenchAction(req.headers, origin)) {
-            return json(res, 403, { error: '请从本机同源的研究工作台管理仓库摘录。' })
+            return json(res, 403, { error: '请从本机同源的 Agentlivecanvas 管理仓库摘录。' })
           }
           if (Object.keys(binding).some(key => !['bindingId', 'path'].includes(key))) {
             throw new InputError('仓库摘录操作只接收绑定 ID 和仓库内文件路径。')

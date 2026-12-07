@@ -1,4 +1,6 @@
-export const workbenchMcpName = 'research_workbench'
+export const workbenchMcpName = 'agentlivecanvas'
+// Existing Codex connections remain valid after the product rename.
+export const legacyWorkbenchMcpName = 'research_workbench'
 
 export function localMcpConnection(origin, projectId) {
   if (!/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin ?? '') ||

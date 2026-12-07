@@ -6,12 +6,18 @@
   min-height: 112px;
   height: 156px;
   margin: 5px 0;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--opt-hairline, var(--line));
+  border-radius: 6px;
   background: var(--canvas);
   color: var(--ink);
   font: 11px var(--mono);
   resize: vertical;
   tab-size: 2;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.json-value-editor textarea:focus-visible {
+  outline: none;
+  border-color: var(--opt-steel);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--opt-steel) 35%, transparent);
 }

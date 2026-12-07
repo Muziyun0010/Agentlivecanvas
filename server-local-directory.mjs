@@ -11,7 +11,7 @@ $owner.ShowInTaskbar = $false
 $owner.TopMost = $true
 $owner.Opacity = 0
 $picker = New-Object System.Windows.Forms.FolderBrowserDialog
-$picker.Description = '请选择要绑定到研究工作台的本机文件夹'
+$picker.Description = '请选择要绑定到 Agentlivecanvas 的本机文件夹'
 $picker.ShowNewFolderButton = $false
 try {
   $owner.Show()

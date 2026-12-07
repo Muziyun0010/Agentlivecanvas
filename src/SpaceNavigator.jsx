@@ -20,7 +20,7 @@ function OutlineBranch({node,byParent,scope,selected,expanded,ancestors,toggle,o
   const active=selected.includes(node.id)
   return <li className="nav-branch" data-ancestor={ancestors.has(node.id)}>
     <div className="nav-item" data-current={current} data-selected={active} {...dropSpace('object:'+node.id,node.sourceId??node.id,node.id)}>
-      {space?<SymbolAction name={open?'chevron-down':'chevron-right'} size={14} className="nav-disclose"
+      {space?<SymbolAction name="chevron-right" size={14} className="nav-disclose"
         label={(open?uiText('折叠 '):uiText('展开 '))+titleOf(node)} expanded={open} onClick={()=>toggle(node.id)}/>
         :<span className="nav-disclose-spacer" aria-hidden="true"/>}
       <button type="button" className="nav-object" aria-current={current?'location':undefined}
@@ -38,7 +38,7 @@ function OutlineBranch({node,byParent,scope,selected,expanded,ancestors,toggle,o
   </li>
 }
 
-export function SpaceNavigator({world,scope,byParent,trail,visible,close,openSpace,openNote,draggedIds,onTransfer}){
+export function SpaceNavigator({world,scope,byParent,trail,visible,open=visible,close,openSpace,openNote,draggedIds,onTransfer}){
   const [query,setQuery]=useState('')
   const [expanded,setExpanded]=useState(()=>new Set(trail.map(n=>n.id)))
   const [cursor,setCursor]=useState(0)
@@ -54,7 +54,7 @@ export function SpaceNavigator({world,scope,byParent,trail,visible,close,openSpa
       return next.size===previous.size?previous:next
     })
   },[ancestors])
-  useEffect(()=>{if(visible){search.current?.focus();search.current?.select()}},[visible])
+  useEffect(()=>{if(open){search.current?.focus();search.current?.select()}},[open])
   const matches=useMemo(()=>navigationMatches(world,query),[world,query])
   const searching=Boolean(query.trim())
   const index=Math.min(cursor,Math.max(0,matches.length-1))
@@ -105,6 +105,7 @@ export function SpaceNavigator({world,scope,byParent,trail,visible,close,openSpa
   }
   if (!visible) return null
   return <section id="space-navigator" className="navigator project-locator" role="dialog" aria-label={uiText("搜索与定位")}
+    data-open={open} inert={!open}
     onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing)close()}}>
     <div className="nav-search">
       <Glyph name="search" size={17}/>

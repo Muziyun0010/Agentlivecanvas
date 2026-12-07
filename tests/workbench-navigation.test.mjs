@@ -28,7 +28,7 @@ test('a copied native connection submits a proposal for its project and the revi
   const world = await response.json()
   const connection = localMcpConnection(origin, projectId)
   assert.equal(connection.url, `${origin}/mcp?projectId=study%3Abranch`)
-  assert.equal(connection.config, `[mcp_servers.research_workbench]\nurl = "${connection.url}"\n`)
+  assert.equal(connection.config, `[mcp_servers.agentlivecanvas]\nurl = "${connection.url}"\n`)
   const proposed = await (await fetch(connection.url, post({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
     name: 'workbench_propose', arguments: { id: proposalId, actor: 'codex', patch: { revision: world.revision,
       nodes: [{ id: 'model-notes', kind: 'note', text: '候选模型' }],

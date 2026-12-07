@@ -37,6 +37,7 @@ function placeMenu(trigger, menu) {
   menu.style.maxBlockSize = `${Math.min(300, Math.max(0, up ? above : below))}px`
   menu.style.left = `${Math.max(clearance, Math.min(left, view.clientWidth - clearance - size))}px`
   menu.style.top = `${up ? top - gap - menu.offsetHeight : bottom + gap}px`
+  if (menu.dataset) menu.dataset.side = up ? 'above' : 'below'
 }
 
 export function Choice({ children, value, defaultValue, onValueChange, name, disabled, required, className,

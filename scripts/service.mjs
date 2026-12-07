@@ -12,10 +12,11 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const port = Number(process.env.WORKBENCH_PORT ?? 4317)
 const command = process.argv[2] ?? 'status'
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid WORKBENCH_PORT')
-if (!['start','stop','restart','status'].includes(command)) throw Error('Use start, stop, restart or status')
+if (!['start','stop','restart','status','recover'].includes(command)) throw Error('Use start, stop, restart, status or recover')
 const directory = resolve(root, 'data')
 const stateFile = resolve(directory, 'service-' + port + '.json')
 const lockFile = stateFile + '.lock'
+const pauseFile = stateFile + '.paused'
 const logFile = resolve(directory, 'service-' + port + '.log')
 const origin = 'http://127.0.0.1:' + port
 const bootTime = () => Date.now() - uptime() * 1000
@@ -28,6 +29,14 @@ function alive(pid) {
 async function readRecord(path) {
   try { return JSON.parse(await readFile(path, 'utf8')) }
   catch (error) { if (error.code === 'ENOENT') return null; throw error }
+}
+async function recoveryPaused() {
+  try { await readFile(pauseFile); return true }
+  catch (error) { if (error.code === 'ENOENT') return false; throw error }
+}
+async function resumeRecovery() {
+  try { await unlink(pauseFile) }
+  catch (error) { if (error.code !== 'ENOENT') throw error }
 }
 async function request(record, action = 'status') {
   try {
@@ -125,7 +134,15 @@ if (command === 'status') {
     }
     await lock.writeFile(JSON.stringify({ pid: process.pid, boot: bootTime() }))
     if (command === 'stop' || command === 'restart') await stop()
-    if (command === 'start' || command === 'restart') await start()
+    if (command === 'stop') await writeFile(pauseFile, 'Stopped by user\n', { mode: 0o600 })
+    if (command === 'start' || command === 'restart') {
+      await resumeRecovery()
+      await start()
+    }
+    if (command === 'recover') {
+      if (await recoveryPaused()) console.log('Automatic recovery paused; use npm start to resume.')
+      else await start()
+    }
   } finally {
     if (lock) { await lock.close(); await unlink(lockFile) }
   }

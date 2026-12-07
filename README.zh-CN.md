@@ -40,6 +40,8 @@ npm start
 
 打开 [http://127.0.0.1:4317](http://127.0.0.1:4317/)。使用 `npm run status`、`npm restart` 和 `npm stop` 管理本机服务。
 
+Windows 用户可执行 `npm run autostart:enable`，启用登录自启动及自动恢复。当前用户的计划任务每分钟检查一次，后端意外退出时重新启动，不会强制结束无响应的进程。主动执行 `npm stop` 后暂停自动恢复（包括下次登录），直到执行 `npm start` 或 `npm restart`。使用 `npm run autostart:status` 查看任务，`npm run autostart:disable` 移除任务但不停止正在运行的后端。
+
 本地项目保存在 `data/project.sqlite`。本机 Codex 可连接内置 MCP 入口；远程 ChatGPT 与 Codex 需要配置 HTTPS/OAuth 部署或已有授权网关。
 
 ## 文档

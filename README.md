@@ -40,6 +40,8 @@ npm start
 
 Open [http://127.0.0.1:4317](http://127.0.0.1:4317/). Use `npm run status`, `npm restart` and `npm stop` to manage the local service.
 
+On Windows, opt in to login startup and automatic recovery with `npm run autostart:enable`. The current-user scheduled task checks once a minute and restarts an unexpectedly exited backend; it does not force-kill an unresponsive process. `npm stop` pauses recovery, including across logins, until `npm start` or `npm restart`. Use `npm run autostart:status` to inspect the task and `npm run autostart:disable` to remove it without stopping the backend.
+
 Local projects are stored in `data/project.sqlite`. Local Codex can connect to the built-in MCP endpoint; remote ChatGPT and Codex connections require an appropriately configured HTTPS/OAuth deployment or an existing authorized gateway.
 
 ## Documentation

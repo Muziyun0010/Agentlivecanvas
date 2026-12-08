@@ -3,6 +3,46 @@ export function proposalRelationEndpoints(change) {
     .flatMap(row => [row.before, row.after]).filter(row => row?.present && !row.truncated).map(row => row.value))]
 }
 
+// Pending objects may not exist in the formal graph yet. Resolve their
+// locations from the proposal metadata, without turning them into real nodes.
+export function proposalScopes(proposal, world) {
+  const nodes = new Map(world.nodes.map(node => [node.id,node]))
+  const edges = new Map(world.relations.map(edge=>[edge.id,edge]))
+  const changes = new Map(proposal.changes.filter(c=>c.collection==='nodes').map(c=>[c.id,c]))
+  const scopes = new Set()
+  function addScope(id) {
+    const seen = new Set()
+    while(id != null && !nodes.has(id)) {
+      if(seen.has(id)) { id=null;break }
+      seen.add(id);id=changes.get(id)?.space??null
+    }
+    scopes.add(id??null)
+  }
+  function addNode(id) {
+    const node=nodes.get(id),change=changes.get(id)
+    if(node) addScope(node.parentId)
+    if(change && Object.hasOwn(change,'space')) addScope(change.space)
+    else if(!node && change) addScope(null)
+  }
+  for(const c of proposal.changes) {
+    if(c.collection==='nodes'||c.collection==='positions') addNode(c.id)
+    else if(c.collection==='groups') addScope(world.groups?.find(g=>g.id===c.id)?.scope??c.space)
+  }
+  for(const v of proposal.affectedViews??[]) addNode(v.id)
+  // Place a structural draft where its own changes are, rather than at every
+  // distant endpoint of a cross-space reference. For a relation-only draft,
+  // its endpoints are the natural locations.
+  if(!scopes.size) {
+    for(const c of proposal.changes.filter(c=>c.collection==='relations')) {
+      const edge=edges.get(c.id)
+      for(const id of [...(proposal.relationEndpoints?.[c.id]??proposalRelationEndpoints(c)),...(edge?[edge.from,edge.to]:[])]) addNode(id)
+    }
+  }
+  if(!scopes.size) for(const id of [...(proposal.managerOrigin?.anchorIds??[]),...(proposal.managementReview?.contextIds??[])]) addNode(id)
+  if(!scopes.size) scopes.add(null)
+  return [...scopes]
+}
+
 export function proposalsForSelection(proposals, selection, world) {
   if (proposals.length === 0 || selection.nodes.length + selection.relations.length === 0) return []
   const nodeIds = new Set(selection.nodes), relationIds = new Set(selection.relations)

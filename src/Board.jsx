@@ -2,7 +2,7 @@ import { uiText } from './i18n.mjs'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createDefaultTextareaEditor, hitTestAny, nodeAABB, nodeLocalToWorld, paste, readClipboardFromDataTransfer, screenToWorld } from '@canvas-harness/core'
 import { Canvas, useCamera, useEdges, useInteractionMode, useNode, useNodes, useSelection } from '@canvas-harness/react'
-import { accent, addBoardObject, addRelation, applyBoardAttention, canvasBackground, noteAttention,
+import { accent, addBoardObject, addRelation, applyBoardAttention, canvasBackground, noteStyle, noteAttention,
   noteAttentionColor, noteFooterOutside, noteFrameLayout, noteIsFolded, noteType, noteUsesCompactLayout, portEnd } from './board-store.mjs'
 import { attachBoardInput, sampleDrawingColor } from './board-input.mjs'
 import { boardTextIntake } from './board-intake.mjs'
@@ -494,11 +494,14 @@ function GroupMarkers({ view, liveNodes, onToggle }) {
   })
 }
 
-export function Board({ view, attach, childCounts, reusableCounts, onNotice, direction, openSpace, onInspect, onGroupToggle, onInterrupt, onTransfer, onNewExperiment, editNodePort, traverseHistory, appearance, participants = [], collaboration, session, onOpenProposal }) {
+export function Board({ view, attach, childCounts, reusableCounts, onNotice, direction, openSpace, onInspect, onGroupToggle, onInterrupt, onTransfer, onNewExperiment, editNodePort, traverseHistory, appearance, participants = [], collaboration, session, onOpenProposal, candidateNavigation, onNavigateCandidate, onNavigationHandled }) {
   const { store, scope, needsFit, focusId, focusVersion } = view
   const { records } = useProjectAttention(view.world)
   useLayoutEffect(() => applyBoardAttention(store, records), [store, records])
   const viewport = useRef(null)
+  const draftNoteHost = useRef(null)
+  const draftNoteEditor = useRef(null)
+  useEffect(() => () => { draftNoteEditor.current?.destroy(); draftNoteEditor.current = null }, [store])
   const selected = useSelection()
   const liveNodes = useNodes()
   useEdges() // Recompute connected socket states on graph changes.
@@ -796,11 +799,26 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
   }
 
   function add(point) {
+    if (draftNoteEditor.current) { draftNoteEditor.current.focus(); return }
+    if (!draftNoteHost.current || store.getInteractionState().mode === 'editing') return
     const { w, h } = defaultPlacement
     const p = point ?? screenToWorld(center(), store.getCamera())
-    const id = addBoardObject(store,{x:p.x - w/2,y:p.y - h/2},{kind:appearance.template,format:'markdown'})
-    store.setSelection([id])
-    store.beginEdit(id)
+    const position = { x:p.x-w/2,y:p.y-h/2 }
+    const data = { kind:appearance.template,format:'markdown',stable:false }
+    const finish = () => {
+      const editor = draftNoteEditor.current
+      draftNoteEditor.current = null
+      editor?.destroy()
+    }
+    // Until the first non-empty save, the note is only an editor. No canvas
+    // change, autosave, or undo record is created by opening or cancelling it.
+    store.setSelection([])
+    draftNoteEditor.current = noteEditor({
+      node:{...defaultPlacement,...position,id:'__draft-note',type:noteType,content:'',data,style:noteStyle,groups:[]},
+      container:draftNoteHost.current,camera:store.getCamera(),dpr:window.devicePixelRatio||1,
+      onCommit:value=>{ finish(); if(value.trim()){const id=addBoardObject(store,position,data,value);store.setSelection([id])} },
+      onCancel:finish,
+    })
   }
 
   function remove(ids=store.getSelection()) {
@@ -1116,7 +1134,11 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
         {selected.length === 1 && <SelectionOverlay store={store} id={selected[0]} level={level} />}
         <GroupMarkers {...{view,liveNodes}} onToggle={onGroupToggle}/>
         <CanvasCandidates {...{view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes}}
-          renderSkin={(node, colors) => <NodeSkin {...{node, colors}}/>} suspended={hand || tool !== 'select' || interaction !== 'idle'}/>
+          {...{openSpace,candidateNavigation,onNavigateCandidate,onNavigationHandled}} onFocusCandidate={rows=>{
+            const bounds=rows.map(row=>row.place??row.anchorBox).filter(Boolean)
+            if(bounds.length)store.setCamera(fitCamera(bounds,visibleArea(),.18,1))
+          }} renderSkin={(node, colors) => <NodeSkin {...{node, colors}}/>} suspended={hand || tool !== 'select' || interaction !== 'idle'}/>
+        <div ref={draftNoteHost} data-board-control style={{position:'absolute',inset:0,pointerEvents:'none',zIndex:20}}/>
         {participants.filter(peer => peer.scope === scope).flatMap(peer => {
           const active = new Set(peer.activity?.ids)
           return [...new Set([...active, ...peer.selection])].filter(id => store.getNode(id)).slice(0, 8).map(id => {

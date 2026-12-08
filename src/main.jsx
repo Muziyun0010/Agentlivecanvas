@@ -245,6 +245,7 @@ function App() {
   const navPresent = usePanelPresence(navOpen, 200)
   const [objectDrag, setObjectDrag] = useState(null)
   const [notice, setNotice] = useState('')
+  const [candidateNavigation,setCandidateNavigation] = useState(null)
   const navToggle = useRef(null)
   useTransientDismiss(navOpen,target=>navToggle.current?.contains(target)||document.getElementById('space-navigator')?.contains(target)||
     target.closest?.('[data-object-drag-source]'),
@@ -420,6 +421,15 @@ function App() {
     }
   }
   const openSpace = (id, focusId) => { stopFollow(); return session.open(id, focusId) }
+  async function navigateCandidate(id,targetScope) {
+    const projectId=world.id
+    await openSpace(targetScope)
+    const current=session.read()
+    if(current.world?.id===projectId&&current.scope===targetScope) {
+      dismissPanel()
+      setCandidateNavigation({id,scope:targetScope,projectId})
+    }
+  }
   function dismissPanel() {
     panelIntent.current += 1
     setPanel(current => current.open ? { ...current, open: false } : current)
@@ -626,6 +636,8 @@ function App() {
         <Board key={view.viewId} {...{ view, childCounts, reusableCounts, attach, direction, openSpace, appearance, editNodePort, traverseHistory }} onNotice={setNotice} onInspect={inspect}
           onGroupToggle={toggleGroup} onInterrupt={follow ? stopFollow : undefined} onTransfer={moveObjects} onNewExperiment={startExperiment}
           participants={livePeers} {...{collaboration,session}}
+          candidateNavigation={candidateNavigation} onNavigateCandidate={navigateCandidate}
+          onNavigationHandled={request=>setCandidateNavigation(current=>current===request?null:current)}
           onOpenProposal={(id, reviewId) => showPanel('collaboration', id, undefined, reviewId)}/>
         <SceneGlass inspection={panelOpen}/>
         <WorkspaceHeader {...{world,trail,status,openSpace,navToggle,

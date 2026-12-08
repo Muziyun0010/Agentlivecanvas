@@ -636,9 +636,20 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       const proposal = pending ? head : reviewId && storage.version(id, reviewId)
       if (!proposal) throw new CollaborationError(404, '找不到这版候选修改。')
       const editable = canRenewProposal(proposal)
-      const projection = candidateProjection(proposal, readProject(), readHistorical)
+      const world = readProject()
+      const plan = pending && editable && proposal.basedOnRevision !== world.revision
+        ? planProposalRenewal(proposal, readHistorical(proposal.basedOnRevision), world) : null
+      // A compatible draft can be projected onto the latest World without
+      // altering its stored review or silently accepting any of its changes.
+      const projected = plan?.status === 'ready'
+        ? { ...proposal, basedOnRevision: world.revision, patch: plan.patch, changes: JSON.parse(JSON.stringify(plan.changes)) } : proposal
+      const projection = candidateProjection(projected, world, readHistorical)
       const { status: projectionStatus, ...overlay } = projection
-      return { ...proposalIdentity(proposal), ...overlay, projectionStatus, editable: pending && editable && Boolean(proposal.reviewId) && projectionStatus === 'ready',
+      return { ...proposalIdentity(proposal), ...overlay, basisRevision:proposal.basedOnRevision,
+        projectionRevision:projected.basedOnRevision, projectionStatus,
+        renewalStatus:plan?.status ?? (proposal.basedOnRevision===world.revision?'current':'unavailable'),
+        ...(plan?.status==='conflict' && { conflicts:plan.conflicts }),
+        editable: pending && editable && Boolean(proposal.reviewId) && projectionStatus === 'ready',
         status: pending ? 'pending' : storage.receipt(id, reviewId)?.status ?? 'superseded',
         ...(editable && { patch: proposal.patch }), previousReviewId: proposal.predecessorReviewId ?? null,
         reviewedBy: proposal.reviewedBy ?? proposal.actor, changedAt: proposal.reviewChangedAt ?? proposal.renewedAt ?? proposal.createdAt }

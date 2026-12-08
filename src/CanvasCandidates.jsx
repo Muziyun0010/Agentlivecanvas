@@ -144,16 +144,24 @@ function CandidateMove({ move, position }) {
   const camera = useCamera()
   return <button type="button" className="candidate-drag" aria-label={uiText('移动候选位置')}
     title={uiText('拖动候选；方向键微调')}
-    onPointerDown={event => {
+    // Capture before Board's native viewport handler; candidate movement never
+    // starts a formal canvas gesture or enters its geometry transaction.
+    onPointerDownCapture={event => {
       if (event.button !== 0) return
       event.stopPropagation()
       event.currentTarget.setPointerCapture(event.pointerId)
       start.current = { x: event.clientX, y: event.clientY, position, z: camera.z, id: event.pointerId }
-    }} onPointerMove={event => {
+    }} onPointerMoveCapture={event => {
       const p = start.current
-      if (p?.id === event.pointerId) move({ x: p.position.x + (event.clientX - p.x) / p.z, y: p.position.y + (event.clientY - p.y) / p.z })
-    }} onPointerUp={() => { start.current = undefined }}
-    onPointerCancel={() => { start.current = undefined }}
+      if (p?.id !== event.pointerId) return
+      event.stopPropagation()
+      move({ x: p.position.x + (event.clientX - p.x) / p.z, y: p.position.y + (event.clientY - p.y) / p.z })
+    }} onPointerUpCapture={event => {
+      if (start.current?.id !== event.pointerId) return
+      event.stopPropagation()
+      start.current = undefined
+    }}
+    onPointerCancelCapture={() => { start.current = undefined }}
     onLostPointerCapture={() => { start.current = undefined }}
     onKeyDown={event => {
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]

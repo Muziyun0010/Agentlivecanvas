@@ -1184,7 +1184,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
         }
         return json(res, 200, collaboration.proposalReceipts(page))
       }
-      const [, proposalSegment, section] = /^\/api\/collaboration\/proposals\/([^/]+)(?:\/(structure|renewal|status))?$/.exec(route) ?? []
+      const [, proposalSegment, section] = /^\/api\/collaboration\/proposals\/([^/]+)(?:\/(structure|renewal|status|candidate))?$/.exec(route) ?? []
       if (proposalSegment && (section || req.method === 'GET' || req.method === 'POST')) {
         let proposalId
         try { proposalId = decodeURIComponent(proposalSegment) }
@@ -1206,6 +1206,16 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
             collection: url.searchParams.get('collection') ?? undefined,
             subjectId: url.searchParams.get('subjectId') ?? undefined,
           }))
+        }
+        if (section === 'candidate') {
+          if (req.method === 'GET') return json(res, 200, collaboration.candidate(proposalId, url.searchParams.get('reviewId') ?? undefined))
+          if (req.method === 'POST') {
+            const sameOrigin = requestAccess === localRequestAccess ? localWorkbenchAction(req.headers, origin) : req.headers.origin === origin
+            if (!sameOrigin) throw new CollaborationError(403, '请从当前工作台编辑候选修改。')
+            return json(res, 200, collaboration.editCandidate(proposalId, await readJson(req)))
+          }
+          res.setHeader('Allow', 'GET, POST')
+          return json(res, 405, { error: '候选修改支持 GET 和 POST。' })
         }
         if (section === 'renewal') {
           if (req.method === 'GET') return json(res, 200, collaboration.renewal(proposalId))

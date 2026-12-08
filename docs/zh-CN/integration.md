@@ -58,3 +58,11 @@ npm run build:plugin
 
 - [MCP 工具与 Worker 详细参考](../../CODEX_MCP.md)
 - [插件构建与远程部署详细参考](../../plugin/README.md)
+
+## 画布中的候选修改
+
+`GET /api/collaboration/proposals/:id/candidate` 返回审阅标识、依据版本，以及 `before`、`after` 中发生变化的完整行（对象、位置、连线、编组）。只在一侧出现的行就是新增或删除。前端把它们叠在**依据版本**的画布上；依据过期时不能直接叠在当前图上。整个提案是一组原子修改，候选行不能作为正式任务依据。
+
+普通画布提案可在对象原位调整：复制返回的完整 `patch`，修改候选位置、文字、属性或连线，再向同一地址 POST `{reviewId, basisRevision, patch}`。保留原来审阅的对象和操作类型；新增无关改动须另建提案。来源、实验运行记录、管理判断与 Worker 回写不在这里改。修改只会生成新的审阅版本，不会写入正式项目。按 `previousReviewId` 调用 `GET .../candidate?reviewId=...` 可逐版查看历史，结案后仍可凭标识读取。
+
+依据变化时先用既有的 `/renewal` 检查冲突。如修改重叠，读取最新对象后人工合并：用当前项目版本生成修改补丁，显式加上 `rebase: true` 再提交。核对后向提案本身 POST `{action: "apply" | "dismiss", reviewId, basisRevision}` 原子采纳或拒绝；旧页面不能处理已修改的审阅版本。

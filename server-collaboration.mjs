@@ -6,7 +6,7 @@ import { basisDispositions, codexReadTransport, codexWriteTransport, nativeCodex
 import { semanticRevisionChanges } from './src/project-semantics.mjs'
 import { prepareExperimentEvidence, previewExperimentChanges, validateExperimentRequest } from './server-experiments.mjs'
 import { sweepEvidenceSources } from './src/experiment-sweep-conditions.mjs'
-import { proposalStructure } from './server-proposal-structure.mjs'
+import { candidateProjection, proposalStructure } from './server-proposal-structure.mjs'
 import { canRenewProposal, planProposalRenewal } from './server-proposal-renewal.mjs'
 import { activityLabels, activityTargetLimit, activityTargets } from './src/collaboration-activity.mjs'
 import { scopeData, viewportBounds } from './src/canvas-projection.mjs'
@@ -158,6 +158,42 @@ function proposalEffects(current, next, changes) {
   return { changes, affectedViews, impact: semanticRevisionChanges(current, next),
     ...(Object.keys(relationEndpoints).length && { relationEndpoints }),
     ...(experiments.total && { experimentChanges: experiments.items, experimentChangeCount: experiments.total }) }
+}
+
+// Positions and node contents are two aspects of the same candidate object.  The
+// review still covers the exact same set of object/edge/group operations after an edit.
+function canvasSubjects(changes) {
+  const result = new Map()
+  for (const { collection, id, operation } of changes) {
+    if (!['nodes', 'positions', 'relations', 'groups'].includes(collection)) continue
+    const key = (collection === 'positions' ? 'nodes' : collection) + ':' + id
+    if (collection !== 'positions' || !result.has(key)) result.set(key, collection === 'positions' ? 'update' : operation)
+  }
+  return result
+}
+
+function checkEditScope(previous, patch, changes) {
+  const subjects = canvasSubjects(previous.changes)
+  const scopeError = () => new CollaborationError(409, '修改候选时须保留已审阅的对象 ID 和操作类型；其他变更请另建提案。')
+  if (!isDeepStrictEqual(subjects, canvasSubjects(changes))) throw scopeError()
+  for (const [key, collection, remove] of [['nodes', 'nodes'], ['positions', 'nodes'], ['relations', 'relations'], ['groups', 'groups'],
+    ['removeNodes', 'nodes', true], ['removeRelations', 'relations', true], ['removeGroups', 'groups', true]]) {
+    for (const entry of patch[key] ?? []) {
+      const action = subjects.get(collection + ':' + (remove ? entry : entry.id))
+      if (!action || (remove && action !== 'remove')) throw scopeError()
+    }
+  }
+  // These fields record where data came from or the actual execution record,
+  // not an editable interpretation. Do not silently substitute new provenance.
+  const provenance = node => Object.fromEntries(['sourceId', 'sources', 'experimentRun']
+    .filter(key => Object.hasOwn(node, key)).map(key => [key, node[key]]))
+  const previousNodes = new Map((previous.patch.nodes ?? []).map(node => [node.id, provenance(node)]))
+  const nextNodes = new Map((patch.nodes ?? []).map(node => [node.id, provenance(node)]))
+  for (const id of new Set([...previousNodes.keys(), ...nextNodes.keys()])) {
+    if (!isDeepStrictEqual(previousNodes.get(id) ?? {}, nextNodes.get(id) ?? {})) {
+      throw new CollaborationError(403, '不能在修改候选时改写来源或已记录的实验运行。')
+    }
+  }
 }
 
 function publicRenewal({ patch, changes, ...result }) {
@@ -592,6 +628,51 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       if (!result) throw new CollaborationError(404, '提案没有涉及该画布对象。')
       return { ...result, ...(proposal.reviewId && { reviewId: proposal.reviewId }) }
     },
+    candidate(id, reviewId) {
+      if (reviewId !== undefined && !isId(reviewId)) throw new InputError('候选审阅标识无效。')
+      const head = storage.get(id)
+      const pending = Boolean(head && (reviewId === undefined || reviewId === head.reviewId))
+      const proposal = pending ? head : reviewId && storage.version(id, reviewId)
+      if (!proposal) throw new CollaborationError(404, '找不到这版候选修改。')
+      const editable = canRenewProposal(proposal)
+      const projection = candidateProjection(proposal, readProject(), readHistorical)
+      const { status: projectionStatus, ...overlay } = projection
+      return { ...proposalIdentity(proposal), ...overlay, projectionStatus, editable: pending && editable && Boolean(proposal.reviewId) && projectionStatus === 'ready',
+        status: pending ? 'pending' : storage.receipt(id, reviewId)?.status ?? 'superseded',
+        ...(editable && { patch: proposal.patch }), previousReviewId: proposal.predecessorReviewId ?? null,
+        reviewedBy: proposal.reviewedBy ?? proposal.actor, changedAt: proposal.reviewChangedAt ?? proposal.renewedAt ?? proposal.createdAt }
+    },
+    editCandidate(id, command) {
+      if (!command || typeof command !== 'object' || Array.isArray(command) ||
+          Object.keys(command).some(key => !['reviewId', 'basisRevision', 'patch', 'rebase'].includes(key)) ||
+          !isId(command.reviewId) || !Number.isSafeInteger(command.basisRevision) || command.basisRevision < 0 ||
+          (command.rebase !== undefined && typeof command.rebase !== 'boolean')) throw new InputError('请提供画布当前显示的审阅标识和依据版本。')
+      const previous = storage.get(id)
+      if (!previous) throw new CollaborationError(404, '候选修改已不在待处理列表中。')
+      if (previous.reviewId !== command.reviewId || previous.basedOnRevision !== command.basisRevision) {
+        throw new CollaborationError(409, '候选修改已更新，请核对新版本。', { reviewId: previous.reviewId, basisRevision: previous.basedOnRevision })
+      }
+      if (!canRenewProposal(previous) || !canRenewProposal({ ...previous, patch: command.patch })) {
+        throw new CollaborationError(403, '只有普通画布提案支持就地编辑。')
+      }
+      const world = readProject()
+      const stale = previous.basedOnRevision !== world.revision
+      if (command.patch.revision !== world.revision || (stale && !command.rebase)) {
+        throw new CollaborationError(409, '项目依据已变化，请核对最新变更后再修改候选。', { currentRevision: world.revision })
+      }
+      if (!stale && isDeepStrictEqual(command.patch, previous.patch)) return this.candidate(id, previous.reviewId)
+      const { current, next } = preview(command.patch, previous.actor, false)
+      const changes = describeChanges(current, next)
+      if (!changes.length) throw new InputError('候选修改没有效果；如不再需要请拒绝提案。')
+      checkEditScope(previous, command.patch, changes)
+      // Keep the original proposer; editing a draft is neither executing it nor accepting its claims.
+      const edited = { id, actor: previous.actor, createdAt: previous.createdAt, submittedPatch: previous.submittedPatch ?? previous.patch,
+        basedOnRevision: current.revision, predecessorReviewId: previous.reviewId, reviewId: randomUUID(),
+        reviewedBy: 'user', reviewChangedAt: new Date().toISOString(), ...proposalEffects(current, next, changes), patch: command.patch }
+      if (!storage.replace(previous, edited)) throw new CollaborationError(409, '编辑期间候选发生了变化，请重新核对。')
+      broadcast('collaboration')
+      return this.candidate(id, edited.reviewId)
+    },
     renewal(id, command) {
       const proposal = storage.get(id)
       if (!proposal) throw new CollaborationError(404, '提案不存在或已处理。')
@@ -626,7 +707,7 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       const { experimentChanges, experimentChangeCount, ...previous } = proposal
       const renewed = { ...previous, ...proposalEffects(verified, next, changes), patch: plan.patch, reviewId: randomUUID(),
         submittedPatch: previous.submittedPatch ?? proposal.patch,
-        predecessorReviewId: proposal.reviewId,
+        predecessorReviewId: proposal.reviewId, reviewedBy: 'user', reviewChangedAt: new Date().toISOString(),
         basedOnRevision: currentRevision, renewedFromRevision: basisRevision, renewedAt: new Date().toISOString() }
       if (!storage.replace(proposal, renewed)) throw new CollaborationError(409, '提案已更新，请重新核对。')
       broadcast('collaboration')
@@ -640,8 +721,8 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       if (reviewId !== undefined && !isId(reviewId)) throw new InputError('请提供当前提案审阅标识。')
       const proposal = storage.get(id)
       if (!proposal) throw new CollaborationError(404, '提案不存在或已处理。')
-      if (((basisRevision !== undefined || proposal.renewedAt) && basisRevision !== proposal.basedOnRevision) ||
-          ((reviewId !== undefined || proposal.renewedAt) && reviewId !== proposal.reviewId)) {
+      if (((basisRevision !== undefined || proposal.renewedAt || proposal.predecessorReviewId) && basisRevision !== proposal.basedOnRevision) ||
+          ((reviewId !== undefined || proposal.renewedAt || proposal.predecessorReviewId) && reviewId !== proposal.reviewId)) {
         throw new CollaborationError(409, '提案依据已更新，请重新审阅。', { basisRevision: proposal.basedOnRevision })
       }
       if (action === 'apply') {

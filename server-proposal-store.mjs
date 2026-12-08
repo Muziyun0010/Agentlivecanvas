@@ -1,6 +1,12 @@
 import { CollaborationError, proposalExperimentEvidence, proposalIdentity } from './server-collaboration.mjs'
 
+import { canRenewProposal } from './server-proposal-renewal.mjs'
+
 const schema = `
+  CREATE TABLE IF NOT EXISTS collaboration_proposal_version (
+    project_id TEXT NOT NULL, id TEXT NOT NULL, review_id TEXT NOT NULL, body TEXT NOT NULL,
+    PRIMARY KEY (project_id, id, review_id)
+  );
   CREATE TABLE IF NOT EXISTS collaboration_proposal (
     project_id TEXT NOT NULL, id TEXT NOT NULL, review_id TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('pending', 'applied', 'dismissed')),
@@ -47,12 +53,22 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
   const page = db.prepare(`SELECT status, resolved_at, body FROM collaboration_proposal
     WHERE project_id = ? AND status <> 'pending' ORDER BY resolved_at DESC, rowid DESC LIMIT ? OFFSET ?`)
 
+  const version = db.prepare('SELECT body FROM collaboration_proposal_version WHERE project_id = ? AND id = ? AND review_id = ?')
+  const archive = db.prepare('INSERT INTO collaboration_proposal_version (project_id, id, review_id, body) VALUES (?, ?, ?, ?)')
+  function archiveCandidate(projectId, proposal) {
+    if (!proposal.reviewId || !canRenewProposal(proposal)) return
+    // The original submission is retained by its own review; never recursively copy the review chain.
+    const { submittedPatch, ...snapshot } = proposal
+    archive.run(projectId, proposal.id, proposal.reviewId, JSON.stringify(snapshot))
+  }
   const readPending = (projectId, id) => decode(pending.get(projectId, id))
   function settle(projectId, proposal, status, resolvedRevision, committedWorld) {
     const experimentEvidence = status === 'applied' && committedWorld && proposalExperimentEvidence(proposal, committedWorld)
     const body = { ...proposalIdentity(proposal), resolvedRevision, ...(experimentEvidence && { experimentEvidence }) }
-    return resolve.run(status, new Date().toISOString(), JSON.stringify(body), projectId, proposal.id,
+    const changed = resolve.run(status, new Date().toISOString(), JSON.stringify(body), projectId, proposal.id,
       JSON.stringify(proposal)).changes === 1
+    if (changed) archiveCandidate(projectId, proposal)
+    return changed
   }
 
   return {
@@ -62,6 +78,7 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
         list: () => list.all(projectId).map(decode),
         count: () => count.get(projectId).count,
         get: id => readPending(projectId, id),
+        version: (id, reviewId) => decode(version.get(projectId, id, reviewId)),
         insert(proposal, limit, withinInsert) {
           transact(() => {
             if (readPending(projectId, proposal.id)) throw new CollaborationError(409, '提案 ID 已被占用。')
@@ -73,8 +90,10 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
         replace(previous, next) {
           return transact(() => {
             readAt(projectId, next.basedOnRevision)
-            return replace.run(next.reviewId, JSON.stringify(next), projectId, previous.id,
+            const changed = replace.run(next.reviewId, JSON.stringify(next), projectId, previous.id,
               JSON.stringify(previous)).changes === 1
+            if (changed) archiveCandidate(projectId, previous)
+            return changed
           })
         },
         dismiss: proposal => transact(() => settle(projectId, proposal, 'dismissed', readProject(projectId).revision)),

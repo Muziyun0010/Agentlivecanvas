@@ -73,3 +73,11 @@ The provider must support authorization code flow with PKCE S256 and grant `canv
 The portable deployment provides the shared project, evidence, discussions, experiments, collaboration and management state. Host-folder observation, local PDF extraction and managed local Codex are desktop-host capabilities.
 
 For the complete, currently Chinese, parameter-level references, see [MCP and Worker reference](../../CODEX_MCP.md) and [plugin deployment reference](../../plugin/README.md).
+
+## Inline canvas candidates
+
+`GET /api/collaboration/proposals/:id/candidate` returns the pending review token, historical basis, and full changed rows in `before` and `after` (nodes, positions, edges in `relations`, groups). A row on only one side is an addition or deletion. These rows overlay the **basis**, not the current project when stale. Draw them in a separate layer; never use them as task inputs. One proposal is one atomic change set, not separate approvals for each row.
+
+For editable canvas proposals, copy the returned graph `patch`, adjust a candidate's position, text, properties or connections, and POST `{reviewId, basisRevision, patch}` to that same URL from the workbench. Submit the complete patch. Keep the reviewed subjects and operation types; new unrelated changes require a new proposal. Source attribution, recorded runs, Manager decisions and Worker results are not editable here. The server returns a new review ID without writing the project. Follow `previousReviewId` with `GET .../candidate?reviewId=...` to inspect earlier revisions, including after settlement.
+
+After a stale-basis conflict, use the existing `/renewal` comparison. For an overlapping edit, read the live rows and submit an explicitly reconciled patch at the current revision with `rebase: true`. Review it before POSTing `{action: "apply" | "dismiss", reviewId, basisRevision}` to the proposal itself; old tabs cannot settle an edited review.

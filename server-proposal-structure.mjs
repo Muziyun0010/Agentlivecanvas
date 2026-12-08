@@ -119,21 +119,18 @@ function footprint(index, focus, subject) {
   return { anchors, scopes: anchors.map(node => node.parentId) }
 }
 
-export function proposalStructure(proposal, current, { collection, subjectId }, readHistorical) {
+function replay(proposal, current, readHistorical) {
   const { basedOnRevision: basisRevision } = proposal
   const currentRevision = current.revision
   const stale = basisRevision !== currentRevision
   const state = { basisRevision, currentRevision, stale }
   const changes = proposal.changes.filter(change => collections.includes(change.collection))
-  const subjects = recordedSubjects(proposal, changes)
-  const subject = collection === undefined ? subjects.values().next().value : subjects.get(subjectKey(collection, subjectId))
-  if (collection !== undefined && !subject) return null
-  if (!subject) return { ...state, status: 'empty' }
+  if (!changes.length) return { ...state, status: 'empty', changes }
   const basis = stale ? readHistorical(basisRevision) : current
   if (!basis || basis.id !== current.id || basis.revision !== basisRevision || proposal.patch?.revision !== basisRevision) {
-    return { ...state, status: 'unavailable', subject, reason: 'missing-basis' }
+    return { ...state, status: 'unavailable', changes, reason: 'missing-basis' }
   }
-  const unavailable = { ...state, status: 'unavailable', subject, reason: 'proposal-cannot-be-replayed' }
+  const unavailable = { ...state, status: 'unavailable', changes, reason: 'proposal-cannot-be-replayed' }
   let proposed
   try {
     proposed = applyProjectPatch(basis, proposal.patch, { judgmentActor: proposal.actor, workerWriteback: Boolean(proposal.workerResult) })
@@ -147,6 +144,26 @@ export function proposalStructure(proposal, current, { collection, subjectId }, 
   const recorded = changes.map(change => [subjectKey(change.collection, change.id), change])
   if (!isDeepStrictEqual(new Map(recorded), new Map(actual))) return unavailable
 
+  return { ...state, status: 'ready', basis, proposed, changes }
+}
+
+export function candidateProjection(proposal, current, readHistorical) {
+  const { basis, proposed, changes, ...state } = replay(proposal, current, readHistorical)
+  if (!basis) return state
+  const rows = new Set(changes.map(({ collection, id }) => subjectKey(collection, id)))
+  const overlay = world => Object.fromEntries(collections.map(key =>
+    [key, (world[key] ?? []).filter(row => rows.has(subjectKey(key, row.id)))]))
+  return { ...state, before: overlay(basis), after: overlay(proposed), affectedViews: proposal.affectedViews ?? [] }
+}
+
+export function proposalStructure(proposal, current, { collection, subjectId }, readHistorical) {
+  const { basis, proposed, changes, ...state } = replay(proposal, current, readHistorical)
+  const subjects = recordedSubjects(proposal, changes)
+  const subject = collection === undefined ? subjects.values().next().value : subjects.get(subjectKey(collection, subjectId))
+  if (collection !== undefined && !subject) return null
+  if (!subject) return { ...state, status: 'empty' }
+  if (!basis) return { ...state, subject }
+  const unavailable = { ...state, status: 'unavailable', subject, reason: 'proposal-cannot-be-replayed' }
   const left = indexCanvas(basis, subjects), right = indexCanvas(proposed, subjects)
   const before = left.focus(subject), after = right.focus(subject)
   if (!before && !after) return unavailable

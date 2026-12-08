@@ -1,3 +1,4 @@
+import { reviewOnlyManager } from './fixtures/manager-grant.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdtemp, rmdir, unlink } from 'node:fs/promises'
@@ -16,9 +17,11 @@ async function start(database = ':memory:') {
   await once(server, 'listening')
   const origin = `http://127.0.0.1:${server.address().port}`
 
+  const token=await reviewOnlyManager(origin)
+
   async function request(path, body, method = body === undefined ? 'GET' : 'POST') {
     const response = await fetch(origin + path, { method, signal: AbortSignal.timeout(5000),
-      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) })
+      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...(path===managerPath && {'x-manager-token':token}) }, body: JSON.stringify(body) }) })
     return { status: response.status, body: await response.json() }
   }
 
@@ -244,7 +247,7 @@ test('a model dispatch requires approval and grants a lease only to the reviewed
   const approved = await api.ok(proposalPath(proposalId), { action: 'apply' })
   const { assignment } = assignmentTask(approved)
   assert.equal(assignmentTask(approved).status, 'queued')
-  assert.equal(approved.management.decisions.at(-1).author, 'codex')
+  assert.equal(approved.management.decisions.at(-1).author, 'agent')
   assert.equal(assignment.basisRevision, claim.basisRevision)
   assert.equal((await api.ok('/api/management/execution-pool')).active, 0)
 
@@ -329,7 +332,7 @@ test('an approved Manager pause retires the exact running Worker lease and recor
   assert.equal(task.leaseId, undefined)
   assert.equal(task.activity.at(-1).decisionId, decision.id)
   assert.equal(decision.reason, reason)
-  assert.equal(decision.author, 'codex')
+  assert.equal(decision.author, 'agent')
   assert.equal((await api.request(leasePath, { taskId, leaseId })).status, 409)
   const late = await api.request('/api/project', { revision: accepted.revision,
     management: { type: 'complete', id: taskId, leaseId, result: '先前执行端的迟到结果。' },

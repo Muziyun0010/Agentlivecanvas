@@ -12,6 +12,7 @@ import { createWorkbenchMcp } from './server-mcp.mjs'
 import { localMcpConnection } from './src/local-mcp.mjs'
 import { attachmentPage, readPlainAttachment } from './server-attachment-text.mjs'
 import { createWebAttachmentReader } from './server-web-attachment.mjs'
+import { createManagerGrants } from './server-manager-grants.mjs'
 import { createManagerExecution } from './server-manager-execution.mjs'
 import { CanvasHistoryConflict, applyCanvasHistory, canvasAddress, canvasGraphChanged, createRevisionHistory, describeChanges, restoreSelection } from './server-project-history.mjs'
 import { createProjectStore, projectDocument } from './server-project-store.mjs'
@@ -159,6 +160,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
   const selectAsset = db.prepare('SELECT mime, name, bytes FROM asset WHERE id = ?')
   const readWebAttachment = createWebAttachmentReader({ ...webAttachmentOptions, signal: lifecycle.signal })
   const workerExecution = createWorkerExecution(db, { clock: workerLeaseClock, leaseMs: workerLeaseMs, mcpLeaseMs: mcpWorkerLeaseMs })
+  const managerGrants = createManagerGrants(db)
   const proposalStore = createProposalStore(db, { transact, readAt, readProject })
   const pendingReviews = new Map()
   const workerTimers = new Map()
@@ -187,7 +189,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       }
     }
   }
-  function preview(id, patch, judgmentActor, automated, workerWriteback = false) {
+  function preview(id, patch, judgmentActor, automated, workerWriteback = false, managerAuthority) {
     const current = readAt(id, patch?.revision)
     if (patch.management?.type === 'publishWriteback' && !workerWriteback) {
       throw new CollaborationError(403, '请通过对应 Worker 结果的协作提案采纳回写。')
@@ -199,7 +201,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       const task = current.management?.tasks.find(row => row.id === patch.management.id)
       if (task?.assignment?.repository) requireActiveWorkerRepository(current, task, executionRepositories)
     }
-    const next = applyProjectPatch(current, patch, { executionRepositories, ...execution, judgmentActor, automated, workerWriteback })
+    const next = applyProjectPatch(current, patch, { executionRepositories, ...execution, judgmentActor, automated, workerWriteback, managerAuthority })
     if (patch.management?.type === 'complete' && patch.management.writeback !== undefined) {
       const task = next.management.tasks.find(row => row.id === patch.management.id)
       const basis = history.read(id, task.result.basisRevision)
@@ -328,8 +330,8 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
     timer.unref()
     pendingReviews.set(id,{basis,deadline,execution,timer})
   }
-  function commit(id, patch, actor, proposal, persist, { mcpSession = false } = {}) {
-    const { current, next } = preview(id, patch, proposal?.actor, actor === 'manager', Boolean(proposal?.workerResult))
+  function commit(id, patch, actor, proposal, persist, { mcpSession = false, managerAuthority } = {}) {
+    const { current, next } = preview(id, patch, managerAuthority ? 'agent' : proposal?.actor, actor === 'manager', Boolean(proposal?.workerResult), managerAuthority)
     let leaseChange
     const withinCommit = (patch.management || proposal || persist) && (() => {
       if (proposal && !proposalStore.settle(id, proposal, 'applied', current.revision + 1, next)) {
@@ -364,6 +366,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
     if (starting && !sessionActor && (worker?.environment === mcpWorkerTransport || after?.assignment?.environment === mcpWorkerTransport)) {
       throw mcpWorkerRequired()
     }
+    if (starting) managerGrants.checkWorker(next,after)
     const reportsLease = ['complete', 'fail'].includes(command.type) || command.type === 'pause' && command.leaseId !== undefined
     if (mcpLease && reportsLease) {
       if (!sessionActor) throw mcpWorkerRequired()
@@ -445,6 +448,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
     const task = world.management?.tasks.find(task => task.id === input.taskId)
     const expiresAt = transact(() => {
       requireWorkerLease(projectId, task, input.leaseId, mcpSession)
+      managerGrants.checkWorker(world,task)
       requireActiveWorkerRepository(world, task)
       return workerExecution.renew(projectId, task.id, input.leaseId)
     })
@@ -722,6 +726,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       storage: proposalStore.project(id), liveWorkers: workerParticipants, runningWorkers: activeWorkers,
       workerListenerMs, workerListenerClock, onWorkerListenersChanged: () => reviewWhenQuiet(read()) }))
     return { readProject: read, preview: propose, commit: write, collaboration: rooms.get(id),
+      commitManager: (patch,managerId,basis,persist,enqueuePolicy) => commit(id,patch,'agent',undefined,persist,{managerAuthority:{managerId,basis,enqueuePolicy}}),
       executionRepositories: world => attachedRepositories(id, world) }
   }
   function reviewWorkerWriteback(id, input) {
@@ -822,7 +827,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
   }
   const readHistorical = (world, revision) => history.read(world.id, revision)
   const managerExecution = createManagerExecution(db, { openProject, transact, readHistorical,
-    readProposal: proposalStore.readPending, executionPool: workerExecution.snapshot })
+    readProposal: proposalStore.readPending, executionPool: workerExecution.snapshot, grants:managerGrants })
   const mcp = createWorkbenchMcp({ openProject, hasProject: projects.has, listProjects: projects.list, readBranchComparison, readHistorical, workerAction,
     executionPool: workerExecution.snapshot, primaryId: projects.primaryId, toolScope: mcpAccess?.scope, canvasOrigin })
   const server = createServer(async (req, res) => {
@@ -1144,9 +1149,19 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
         const world = readAt(projectId, Number(revision))
         return json(res, 200, { revision: world.revision, decision: reviewProject(world, managerReviewOptions(world)) })
       }
+      if (route === '/api/management/manager-grant') {
+        if (requestAccess !== localRequestAccess || !localWorkbenchAction(req.headers,origin)) {
+          throw new CollaborationError(403,'请从本机同源工作台管理持续授权。')
+        }
+        const world=readProject(projectId)
+        if(req.method==='GET') return json(res,200,{grant:managerGrants.current(world.id) ?? null})
+        if(req.method!=='POST') return json(res,405,{error:'使用 GET 或 POST 管理授权。'})
+        const input=await readJson(req,16384)
+        return json(res,200,transact(()=>managerGrants.configure(readProject(projectId),input,attachedRepositories(projectId))))
+      }
       if (route === '/api/management/model-review') {
         if (req.method === 'GET') return json(res, 200, managerExecution.status(projectId))
-        if (req.method === 'POST') return json(res, 200, managerExecution.command(projectId, await readJson(req, 20 * 1024)))
+        if (req.method === 'POST') return json(res, 200, managerExecution.command(projectId, await readJson(req, 20 * 1024), req.headers['x-manager-token']))
         res.setHeader('Allow', 'GET, POST')
         return json(res, 405, { error: '本机模型评估接口支持 GET 和 POST。' })
       }

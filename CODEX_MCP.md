@@ -69,16 +69,31 @@ AI 用 `workbench_presence` 提供 `scope`、`selection` 和 `camera:{x,y,z}` �
 
 首次采纳某一候选建议时，预览中的 `managementReview.suggestionId` 对应将发布到画布的对象。通过 `workbench_read` 的 `node` 模式读取它时，`suggestion` 指向原项目和判断。属于当前项目管理记录的对象还会返回 `suggestionDecision`。使用其 ID 可从 `management_history` 查询原始依据。
 
-#### 本机持续评估
+#### 登记可替换 Manager
 
-在项目的 Manager 中开启「持续观察项目变化」，然后在画布源码目录启动本机监听。命令中的项目 ID 和工作区路径可替换。
+普通 MCP 客户端继续使用上面的议程和提案，不需要任何后台授权。需要自动推进时，先开启项目持续观察，再由本机工作台登记一个 Manager。示例是在工作台页面的开发者控制台中执行，只授权同一模型评估三次并自动记录等待，其他有效动作仅生成待审提案：
+
+```js
+const projectId = 'example-project'
+const endpoint = '/api/management/manager-grant?projectId=' + encodeURIComponent(projectId)
+const grant = await fetch(endpoint, {method:'POST', headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({action:'grant', managerId:'reviewer', model:'default', mode:'listener',
+    goal:'核对项目证据并判断是否值得继续', actions:['wait'], capabilities:[], workerIds:[],
+    workerModels:[], bindingIds:[], maxCalls:3, maxTaskTokens:0, expiresAt:Date.now()+3600000})}).then(r=>r.json())
+```
+
+返回的 `grant.token` 只发给受信任的连接器，切勿放在画布、日志或仓库里。新登记替换原授权，同一项目同时只有一个活动 Manager；不会重置项目历史。用 `{action:'revoke',grantId:grant.id}` POST 至同一接口撤销。授权不会随分支、导入或历史回滚迁移。使用工作台外部暴露的 MCP 端点不能颁发授权。
+
+ChatGPT、Claude、Gemini 或其他执行端使用同一个协议：GET `/api/management/model-review?projectId=…` 检查状态；POST 同一路由时通过请求头 `X-Manager-Token` 传入凭据。自带轮询的连接器看到 `ready` 后提交 `{action:'claim'}`，领取包含项目议程、授权目标、模型标识和到期时间的执行租约。代理自行调用其配置的模型。返回 `{action:'complete',id,leaseId,choice}` 或 `{action:'fail',id,leaseId}`。交互式资源用 `mode:'interactive'` 登记；用户主动访问时显式传 `{action:'claim',interactive:true}`，没有唤醒或隐式调用。附带的 Codex CLI 是一种具体连接器，设置环境变量 `WORKBENCH_MANAGER_TOKEN` 后可使用：
 
 ```powershell
 $managerCodex = (Get-Command codex).Source
 node scripts/workbench-worker.mjs listen-manager --project example-project --workspace D:\Projects\Example --codex $managerCodex --allow-model
 ```
 
-项目变化稳定后，只读 Codex 根据该版本的议程判断是否等待、提出建议、复核现有任务的依据，或提议分配已有任务。Manager 面板显示进度，待审时可直接打开对应的协作提案。项目版本在执行期间变化时，结果会标为过期。同一次观察最多发起一次模型评估。监听无需登记 Worker，按 Ctrl+C 退出。
+`actions` 可含 `wait, suggest, enqueue, assign, unassign, cancel, task-pause, task-review`；未列出的操作保留人工处理。`suggest` 生成可追溯的管理建议，有 `enqueue` 且能力匹配时在同一次提交排入任务；不批准证据解释为结论。限制还包括可选依据对象列表 `scopeIds`（空为项目范围）、任务能力、Worker 标识和模型、可写目录的确切绑定 ID。目标文字只给模型方向，机械边界由这些限制执行。判断可用 `basisIds` 声明额外引用的对象。采用或作废研究结果始终需要人工确认。
+
+`maxCalls` 按成功领取次数预扣，包括失败的评估；`maxTaskTokens` 是每项任务的预计额度，项目/Worker 仍按其并发、累计用量与预留规则检查。服务不代管第三方模型账号，不能替模型提供商保证实际账单。过期、撤销和替换均阻止旧身份提交管理动作，阻止旧授权分配的 Worker 新开工或续租。已开始且租约仍有效的工作仍可报告本次客观执行记录，不能借此自动发布结论。按 Ctrl+C 可以停止本机监听，但不会代替撤销项目授权。
 
 用 `mode:"management_history"` 按时间倒序读取管理判断，使用 `decisions.nextOffset` 续读。增加 `decisionId` 后，`decision` 返回当时记录的行动与理由，`recordedRevision` 是判断写入版本，后续评价另见 `feedback`。`basis.revision` 是该判断使用的项目版本。`basis.context` 以判断当时的时间读取证据、IR 与讨论。管理观察中明确记录的讨论见 `basis.observedDiscussion`。若旧版或导入项目缺少同一项目的原始快照，`basis.available` 为 `false`。
 

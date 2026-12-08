@@ -406,7 +406,7 @@ function settleQuestionReview(world, command, nodes) {
   else delete world.questionReviews
 }
 
-export function applyProjectPatch(project, patch, { executionPool, workerListeners, judgmentActor, automated, allowSuggestionNodes = false,
+export function applyProjectPatch(project, patch, { executionPool, workerListeners, judgmentActor, automated, managerAuthority, allowSuggestionNodes = false,
   preserveHistoricalExperimentClaims = false, workerWriteback = false, executionRepositories, readHistorical } = {}) {
   fields(patch, ['revision', 'outline', 'nodes', 'positions', 'relations', 'groups', 'removeNodes', 'removeRelations', 'removeGroups', 'thread', 'message', 'removeMessages', 'management', 'questionReview'])
   if (patch.questionReview !== undefined) {
@@ -598,6 +598,25 @@ export function applyProjectPatch(project, patch, { executionPool, workerListene
     catch (error) {
       if (error instanceof ManagementError) throw new InputError(error.message)
       throw error
+    }
+  }
+  if (managerAuthority && management) {
+    const decisions=next.management.decisions
+    const decision=decisions.at(-1)
+    if (decisions.length > (project.management?.decisions.length ?? 0)) {
+      decision.managerId = managerAuthority.managerId
+      decision.managerBasis = managerAuthority.basis
+    } else if (management.type==='cancel') {
+      const record=next.management.tasks.find(t=>t.id===management.id).activity.at(-1)
+      record.managerId=managerAuthority.managerId
+      record.managerBasis=managerAuthority.basis
+    }
+    const policy=managerAuthority.enqueuePolicy, suggestion=decision?.proposal
+    if(policy && management.type==='review' && suggestion && policy.capabilities.includes(suggestion.capability)) {
+      next.management=applyManagementCommand(next,{type:'enqueue',id:'task:'+management.id.substring(8),
+        decisionId:decision.id,estimatedTokens:policy.maxTaskTokens})
+      // Only the new task triggers the next observation, not the model's decision record.
+      next.management=observeManagementChanges(project,next)
     }
   }
   const completing = management?.type === 'complete' ? next.management.tasks.find(task => task.id === management.id) : undefined

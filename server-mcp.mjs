@@ -430,14 +430,21 @@ export function managerSnapshot(world, collaboration, args, pool, executionRepos
     .sort((left, right) => (left.status === 'queued') - (right.status === 'queued'))
   const { running, workerUsage, ...resources } = managementResources(management)
   const last = management?.decisions.at(-1)
-  const observation = management?.observation
+  const observation = management?.observation ?? management?.decisions.findLast(row=>row.automated)?.observation
+  const touched = new Set(observation?.taskIds ?? [])
+  const outcomes = tasks.filter(task=>touched.has(task.id) && task.result).slice(-8).map(task=>({
+    taskId:task.id, status:task.status, basisRevision:task.result.basisRevision, at:task.result.at,
+    // A worker report is a receipt; it is not necessarily a verified finding.
+    report:task.result.text?.slice(0,600), evidenceIds:task.result.evidenceIds?.slice(0,8),
+    ...(task.result.writeback && {candidateWriteback:task.result.writeback.appliedRevision===undefined}),
+  }))
   const feedback = managementProposalFeedback(management).slice(0, 6).map(row => ({
     id: row.id, key: row.proposal.key, title: row.proposal.title, basisRevision: row.basisRevision,
     feedback: { ...row.feedback, note: row.feedback.note?.slice(0, 320).toWellFormed() },
   }))
   return {
     recommended: decision, agenda, principles, context: buildResearchContext(world, { scopeId: args.scopeId, selectionIds: emphasis }),
-    attention, feedback,
+    attention, feedback, ...(outcomes.length && {outcomes}),
     tasks: page(open, paging, task => ({ ...managerTask(task), ...managerDispatch(management, task, nodes, listeners, pool, executionRepositories) })),
     ...(executionRepositories?.length && { executionRepositories: page(executionRepositories, paging,
       ({ id, bindingId }) => ({ id, bindingId, name: repositoryNames.get(id) })) }),

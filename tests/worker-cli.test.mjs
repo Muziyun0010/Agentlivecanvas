@@ -1,3 +1,4 @@
+import { reviewOnlyManager } from './fixtures/manager-grant.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
@@ -24,7 +25,7 @@ async function start(t, workbenchOptions = {}) {
   }) : Promise.resolve()
   t.after(close)
   const endpoint = 'http://127.0.0.1:' + server.address().port
-  const client = workerClient(endpoint, 'reading-lab')
+  const client = workerClient(endpoint, 'reading-lab', workbenchOptions.reviewDelay===15 ? await reviewOnlyManager(endpoint) : undefined)
   async function enqueue(id, capability, scopeId) {
     const world = await client.read()
     return client.patch(world.revision, { id, type: 'enqueue', title: '单项工作',
@@ -610,7 +611,7 @@ test('Manager model output proposes an assignment on the pinned agenda before a 
   assert.equal(task.assignment.workerId, listenerOptions.workerId)
   assert.equal(task.assignment.basisRevision, before.revision)
   assert.equal(world.management.decisions.at(-1).id, task.assignment.decisionId)
-  assert.equal(world.management.decisions.at(-1).author, 'codex')
+  assert.equal(world.management.decisions.at(-1).author, 'agent')
 })
 
 test('the listener claims only in-scope discussion requests and replies from a bounded frozen context', { timeout: 5000 }, async t => {

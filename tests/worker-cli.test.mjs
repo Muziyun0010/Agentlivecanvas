@@ -603,7 +603,8 @@ test('Manager model output proposes an assignment on the pinned agenda before a 
   const path = endpoint + '/api/collaboration/proposals/' + outcomes[0].proposalId
   const proposal = await fetch(path).then(response => response.json())
   assert.equal(proposal.managementReview.taskAssignment.workerId, listenerOptions.workerId)
-  const result = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'apply' }) })
+  const result = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', origin:endpoint,
+    'sec-fetch-site':'same-origin','sec-fetch-mode':'cors','sec-fetch-dest':'empty' }, body: JSON.stringify({ action: 'apply' }) })
   assert.equal(result.status, 200)
   const world = await client.read()
   const task = world.management.tasks.find(task => task.id === 'pending-review')

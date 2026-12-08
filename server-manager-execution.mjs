@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { CollaborationError, isId } from './server-collaboration.mjs'
 import { decisionBirth, managerSnapshot } from './server-mcp.mjs'
 import { assignableWorkers, canSupervisePause, isProjectReview, taskAssignmentCurrent, taskBasisChange, taskBasisOptions } from './src/management.mjs'
+import { candidatePatch, candidateAtLatest } from './server-manager-candidate.mjs'
 import { InputError } from './src/project.mjs'
 
 const leaseLifetime = 5 * 60_000
@@ -20,11 +21,14 @@ export function createManagerExecution(db, { openProject, transact, readHistoric
   if (!db.prepare('PRAGMA table_info(project_manager_execution)').all().some(r=>r.name==='grant_id')) {
     db.exec('ALTER TABLE project_manager_execution ADD COLUMN grant_id TEXT')
   }
+  if (!db.prepare('PRAGMA table_info(project_manager_execution)').all().some(r => r.name === 'edit_review')) {
+    db.exec('ALTER TABLE project_manager_execution ADD COLUMN edit_review TEXT')
+  }
   const read = db.prepare(`SELECT epoch_id AS epochId, basis_revision AS basisRevision, lease_id AS leaseId,
-    expires_at AS expiresAt, grant_id AS grantId, state, proposal_id AS proposalId FROM project_manager_execution WHERE project_id = ?`)
-  const acquire = db.prepare(`INSERT INTO project_manager_execution VALUES (?, ?, ?, ?, ?, 'reasoning', NULL, ?)
+    expires_at AS expiresAt, grant_id AS grantId, edit_review AS editReview, state, proposal_id AS proposalId FROM project_manager_execution WHERE project_id = ?`)
+  const acquire = db.prepare(`INSERT INTO project_manager_execution VALUES (?, ?, ?, ?, ?, 'reasoning', NULL, ?, NULL)
     ON CONFLICT(project_id) DO UPDATE SET epoch_id=excluded.epoch_id, basis_revision=excluded.basis_revision,
-    lease_id=excluded.lease_id, expires_at=excluded.expires_at, state=excluded.state, proposal_id=NULL, grant_id=excluded.grant_id`)
+    lease_id=excluded.lease_id, expires_at=excluded.expires_at, state=excluded.state, proposal_id=NULL, grant_id=excluded.grant_id, edit_review=NULL`)
   const finish = db.prepare(`UPDATE project_manager_execution SET state=?, proposal_id=?
     WHERE project_id=? AND epoch_id=? AND lease_id=? AND state='reasoning'`)
   const verified = new Map()
@@ -82,7 +86,7 @@ export function createManagerExecution(db, { openProject, transact, readHistoric
   }
 
   function complete(world, project, attempt, choice) {
-    if (!record(choice) || !['wait', 'suggest', 'assign', 'unassign', 'task-review', 'task-pause', 'cancel'].includes(choice.action) ||
+    if (!record(choice) || !['candidate', 'wait', 'suggest', 'assign', 'unassign', 'task-review', 'task-pause', 'cancel'].includes(choice.action) ||
       (choice.contextIds !== undefined && (!Array.isArray(choice.contextIds) || !choice.contextIds.every(isId)))) throw new InputError('请给出明确的管理判断。')
     const { epochId, leaseId, basisRevision } = attempt
     const retire = (state, proposalId) => {
@@ -103,6 +107,21 @@ export function createManagerExecution(db, { openProject, transact, readHistoric
     if (!Array.isArray(basisIds) || basisIds.length>64 || !basisIds.every(isId)) throw new InputError('判断依据对象列表无效。')
     const {basisIds: ignored, ...decisionChoice}=choice
     const original = world.revision===basisRevision ? world : readHistorical(world,basisRevision)
+    if (choice.action === 'candidate') {
+      if (!fields(choice,['action','reason','anchorIds','patch']) || typeof choice.reason!=='string' ||
+        !choice.reason.trim() || choice.reason.length>1000) throw new InputError('请说明候选研究结构的目的。')
+      if (!original || !world.management?.reviewEnabled) return retire('stale')
+      const patch = candidateAtLatest(original,world,choice,grant.policy)
+      if (!patch) return retire('stale')
+      const proposalId = 'candidate:' + randomUUID()
+      const origin = { managerId:grant.policy.managerId, epochId, basisRevision, anchorIds:choice.anchorIds, reason:choice.reason, action:'candidate' }
+      let result
+      project.collaboration.propose({id:proposalId,actor:'agent',patch}, () => {
+        authorised()
+        result=retire('proposed',proposalId)
+      }, undefined,origin)
+      return result
+    }
     function stillCurrent(current) {
       if (!original || !current.management?.reviewEnabled) return false
       if (original.revision===current.revision) return currentEpoch(current)?.id===epochId
@@ -150,13 +169,14 @@ export function createManagerExecution(db, { openProject, transact, readHistoric
       }, choice.action==='suggest' && grant.policy.actions.includes('enqueue') ? grant.policy : undefined)
       return result
     }
-    const proposalId = 'model:' + leaseId
+    const proposalId = 'model:' + randomUUID()
     let result
     try {
       project.collaboration.propose({ id: proposalId, actor, patch: { revision: world.revision, management } }, () => {
         if (!stillCurrent(project.readProject())) throw new CollaborationError(409, '模型评估期间项目版本已变化。')
+        authorised()
         result = retire('proposed', proposalId)
-      })
+      }, undefined, {managerId:grant.policy.managerId, epochId, basisRevision, anchorIds:localIds, reason:choice.reason, action:choice.action})
     } catch (error) {
       if (error.status === 409 && !stillCurrent(project.readProject())) return retire('stale')
       throw error
@@ -169,6 +189,46 @@ export function createManagerExecution(db, { openProject, transact, readHistoric
     throw new CollaborationError(409, '模型评估的执行权已变化。')
   }
 
+  // Edits are explicitly requested for a displayed draft; normal polling never buys an edit pass.
+  function editCandidate(project, input, token) {
+    const claiming = input.action === 'claim-edit'
+    if (!fields(input, claiming ? ['action','proposalId','reviewId'] : ['action','proposalId','reviewId','leaseId','patch']) ||
+      !isId(input.proposalId) || !isId(input.reviewId) || (!claiming && !isId(input.leaseId))) throw new InputError('请指定候选的当前版本。')
+    const world = project.readProject(), projectId = world.id
+    const grant = grants.authenticate(projectId,token), attempt = read.get(projectId)
+    const draft = readProposal(projectId,input.proposalId)
+    if (!world.management?.reviewEnabled || !grant.policy.actions.includes('candidate') || attempt?.grantId !== grant.id ||
+      attempt?.proposalId !== input.proposalId || attempt.state !== 'proposed' || draft?.managerOrigin?.managerId !== grant.policy.managerId ||
+      draft?.managerOrigin?.action !== 'candidate') throw new CollaborationError(403,'只能修订当前授权 Manager 的待审研究结构。')
+    if (draft.reviewId !== input.reviewId || draft.basedOnRevision !== world.revision) {
+      throw new CollaborationError(409,'候选或项目已更新，请重新核对当前版本。')
+    }
+    if (claiming) return transact(() => {
+      const leaseId = randomUUID(), expiresAt = Math.min(grant.policy.expiresAt,Date.now()+leaseLifetime)
+      const changed = db.prepare(`UPDATE project_manager_execution SET edit_review=?, lease_id=?, expires_at=?
+        WHERE project_id=? AND grant_id=? AND proposal_id=? AND state='proposed'
+        AND (edit_review IS NULL OR edit_review<>? OR expires_at<=?)`)
+        .run(draft.reviewId,leaseId,expiresAt,projectId,grant.id,draft.id,draft.reviewId,Date.now())
+      if (!changed.changes) throw new CollaborationError(409,'当前版本已有有效的修订租约。')
+      grants.charge(projectId,grant)
+      return { state:'editing', leaseId, expiresAt, model:grant.policy.model, goal:grant.policy.goal,
+        candidate:project.collaboration.candidate(draft.id,draft.reviewId) }
+    })
+    if (attempt.editReview !== draft.reviewId || attempt.leaseId !== input.leaseId || Date.now() >= attempt.expiresAt) {
+      throw new CollaborationError(409,'候选修订的执行权已失效。')
+    }
+    candidatePatch(world,{anchorIds:draft.managerOrigin.anchorIds,patch:input.patch},grant.policy)
+    const finish = () => {
+      if (!db.prepare(`UPDATE project_manager_execution SET edit_review=NULL WHERE project_id=? AND grant_id=?
+        AND edit_review=? AND lease_id=? AND expires_at>?`).run(projectId,grant.id,draft.reviewId,input.leaseId,Date.now()).changes) {
+        throw new CollaborationError(409,'候选修订的执行权已失效。')
+      }
+      grants.authenticate(projectId,token)
+    }
+    return project.collaboration.editCandidate(draft.id,{reviewId:draft.reviewId,basisRevision:draft.basedOnRevision,patch:input.patch},
+      {managerId:grant.policy.managerId,finish})
+  }
+
   return {
     status(projectId) {
       const world = openProject(projectId).readProject()
@@ -176,6 +236,7 @@ export function createManagerExecution(db, { openProject, transact, readHistoric
     },
     command(projectId, input, token) {
       const project = openProject(projectId)
+      if (['claim-edit','complete-edit'].includes(input?.action)) return editCandidate(project,input,token)
       if (input?.action === 'claim' && fields(input, ['action','interactive']) && (input.interactive===undefined || input.interactive===true)) return claim(project, token,input.interactive)
       if (!['complete', 'fail'].includes(input?.action) || !fields(input, input.action === 'complete'
         ? ['action', 'id', 'leaseId', 'choice'] : ['action', 'id', 'leaseId']) || !isId(input.id) || !isId(input.leaseId)) {

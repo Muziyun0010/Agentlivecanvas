@@ -21,7 +21,8 @@ async function start(database = ':memory:') {
 
   async function request(path, body, method = body === undefined ? 'GET' : 'POST') {
     const response = await fetch(origin + path, { method, signal: AbortSignal.timeout(5000),
-      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...(path===managerPath && {'x-manager-token':token}) }, body: JSON.stringify(body) }) })
+      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...(path===managerPath && {'x-manager-token':token}),
+        ...(path.startsWith('/api/collaboration/proposals/') && {origin,'sec-fetch-site':'same-origin','sec-fetch-mode':'cors','sec-fetch-dest':'empty'}) }, body: JSON.stringify(body) }) })
     return { status: response.status, body: await response.json() }
   }
 

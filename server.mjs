@@ -727,6 +727,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       storage: proposalStore.project(id), liveWorkers: workerParticipants, runningWorkers: activeWorkers,
       workerListenerMs, workerListenerClock, onWorkerListenersChanged: () => reviewWhenQuiet(read()) }))
     return { readProject: read, preview: propose, commit: write, collaboration: rooms.get(id),
+      readContextAuthority: () => managerGrants.current(id),
       commitManager: (patch,managerId,basis,persist,enqueuePolicy) => commit(id,patch,'agent',undefined,persist,{managerAuthority:{managerId,basis,enqueuePolicy}}),
       executionRepositories: world => attachedRepositories(id, world) }
   }
@@ -847,6 +848,9 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       }
       const url = new URL(req.url, origin)
       const route = url.pathname
+      if (req.headers['x-manager-token'] !== undefined && route !== '/api/management/model-review') {
+        throw new CollaborationError(403, 'Manager 凭据不能代替用户身份执行其他接口。')
+      }
       // Local lifecycle control is deliberately absent from portable deployments.
       // The launcher owns a random credential in the ignored local data directory.
       if (localServiceToken && (route === '/api/local-service/status' || route === '/api/local-service/stop')) {
@@ -1245,12 +1249,16 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
           return json(res, 405, { error: '候选修改支持 GET 和 POST。' })
         }
         if (section === 'renewal') {
+          if (req.method === 'POST' && collaboration.proposal(proposalId).managerOrigin &&
+              !localWorkbenchAction(req.headers, origin)) throw new CollaborationError(403,'请从画布确认候选依据。')
           if (req.method === 'GET') return json(res, 200, collaboration.renewal(proposalId))
           if (req.method === 'POST') return json(res, 200, collaboration.renewal(proposalId, await readJson(req, 1024)))
           res.setHeader('Allow', 'GET, POST')
           return json(res, 405, { error: '重新核对提案支持 GET 或 POST。' })
         }
         if (req.method === 'GET') return json(res, 200, collaboration.proposal(proposalId))
+        if (collaboration.proposal(proposalId).managerOrigin &&
+          !localWorkbenchAction(req.headers, origin)) throw new CollaborationError(403,'请由用户在画布上处理候选。')
         const { action, basisRevision, reviewId } = await readJson(req)
         return json(res, 200, collaboration.resolve(proposalId, action, basisRevision, reviewId))
       }

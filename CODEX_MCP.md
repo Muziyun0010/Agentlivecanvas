@@ -91,9 +91,13 @@ $managerCodex = (Get-Command codex).Source
 node scripts/workbench-worker.mjs listen-manager --project example-project --workspace D:\Projects\Example --codex $managerCodex --allow-model
 ```
 
-`actions` 可含 `wait, suggest, enqueue, assign, unassign, cancel, task-pause, task-review`；未列出的操作保留人工处理。`suggest` 生成可追溯的管理建议，有 `enqueue` 且能力匹配时在同一次提交排入任务；不批准证据解释为结论。限制还包括可选依据对象列表 `scopeIds`（空为项目范围）、任务能力、Worker 标识和模型、可写目录的确切绑定 ID。目标文字只给模型方向，机械边界由这些限制执行。判断可用 `basisIds` 声明额外引用的对象。采用或作废研究结果始终需要人工确认。
+`actions` 可含 `candidate, wait, suggest, enqueue, assign, unassign, cancel, task-pause, task-review`；未列出的操作保留人工处理。`suggest` 生成可追溯的管理建议，有 `enqueue` 且能力匹配时在同一次提交排入任务；不批准证据解释为结论。限制还包括可选依据对象列表 `scopeIds`（空为项目范围）、任务能力、Worker 标识和模型、可写目录的确切绑定 ID。目标文字只给模型方向，机械边界由这些限制执行。判断可用 `basisIds` 声明额外引用的对象。采用或作废研究结果始终需要人工确认。
 
 `maxCalls` 按成功领取次数预扣，包括失败的评估；`maxTaskTokens` 是每项任务的预计额度，项目/Worker 仍按其并发、累计用量与预留规则检查。服务不代管第三方模型账号，不能替模型提供商保证实际账单。过期、撤销和替换均阻止旧身份提交管理动作，阻止旧授权分配的 Worker 新开工或续租。已开始且租约仍有效的工作仍可报告本次客观执行记录，不能借此自动发布结论。按 Ctrl+C 可以停止本机监听，但不会代替撤销项目授权。
+
+授权 `candidate` 后的 Manager 可在 `complete.choice` 中返回 `{action:"candidate",reason,anchorIds,patch}`。`anchorIds` 必须是正式依据对象；每个新增研究对象都要通过连线或层级连到其中之一。此路径只起草研究节点、位置和连线，无运行代码、修改权限或声称已有实验结果的字段。提交返回候选 ID；正式 World 仍不变。候选/收据中的 `managerOrigin` 记录与来源项目对象的关联，不含调用凭据。
+
+若有意让同一 Manager 修订自己的待审结构，向 `model-review` POST `{action:"claim-edit",proposalId,reviewId}`。每次成功领取消耗一次评估额度，返回当前候选全文、独立 `leaseId` 和截止时间；不会因用户编辑自动唤起模型。用 `{action:"complete-edit",proposalId,reviewId,leaseId,patch}` 交回修订。用户先修改会使旧稿拒写；Manager 必须重读并领取新版本，不能替用户 rebase、接受、拒绝。画布由人采纳当前整组修改后才会产生新的正式依据，启动 Worker 仍需另一项执行授权。这里的授权界线在合作的客户端和受信任的本机工作台之间，不是对拥有本机访问权的其他程序的操作系统隔离。
 
 用 `mode:"management_history"` 按时间倒序读取管理判断，使用 `decisions.nextOffset` 续读。增加 `decisionId` 后，`decision` 返回当时记录的行动与理由，`recordedRevision` 是判断写入版本，后续评价另见 `feedback`。`basis.revision` 是该判断使用的项目版本。`basis.context` 以判断当时的时间读取证据、IR 与讨论。管理观察中明确记录的讨论见 `basis.observedDiscussion`。若旧版或导入项目缺少同一项目的原始快照，`basis.available` 为 `false`。
 

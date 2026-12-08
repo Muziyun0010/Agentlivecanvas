@@ -87,12 +87,12 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
             insert.run(projectId, proposal.id, proposal.reviewId, JSON.stringify(proposal))
           })
         },
-        replace(previous, next) {
+        replace(previous, next, withinReplace) {
           return transact(() => {
             readAt(projectId, next.basedOnRevision)
             const changed = replace.run(next.reviewId, JSON.stringify(next), projectId, previous.id,
               JSON.stringify(previous)).changes === 1
-            if (changed) archiveCandidate(projectId, previous)
+            if (changed) { withinReplace?.(); archiveCandidate(projectId, previous) }
             return changed
           })
         },

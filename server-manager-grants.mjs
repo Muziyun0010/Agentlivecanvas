@@ -4,7 +4,7 @@ import { InputError } from './src/project.mjs'
 import { codexWriteTransport, managementCapabilities } from './src/management.mjs'
 
 const hash = key => createHash('sha256').update(key).digest('hex')
-const allowed = ['wait', 'suggest', 'enqueue', 'assign', 'unassign', 'cancel', 'task-pause', 'task-review']
+const allowed = ['candidate', 'wait', 'suggest', 'enqueue', 'assign', 'unassign', 'cancel', 'task-pause', 'task-review']
 const deny = () => { throw new CollaborationError(403, 'Manager 授权不存在、已撤销或已过期。') }
 const valid = (ok, message) => { if (!ok) throw new InputError(message) }
 const exact = (o, keys) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).every(k => keys.includes(k))

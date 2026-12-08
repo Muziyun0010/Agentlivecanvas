@@ -126,6 +126,7 @@ export function proposalIdentity(proposal) {
   const taskId = workerResult?.taskId ?? managementReview?.taskReview?.taskId ?? managementReview?.taskAssignment?.taskId ??
     managementReview?.taskPause?.taskId
   return { id, actor, ...(reviewId && { reviewId }), basedOnRevision, createdAt,
+    ...(proposal.managerOrigin && { managerOrigin: proposal.managerOrigin }),
     ...(subject && { subject }), ...(isId(taskId) && { taskId }) }
 }
 
@@ -528,7 +529,7 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       if (!image) throw new CollaborationError(404, '没有该参与者目前分享的截图。')
       return image
     },
-    propose({ id, actor = 'agent', patch, experimentRun }, withinInsert, workerResult) {
+    propose({ id, actor = 'agent', patch, experimentRun }, withinInsert, workerResult, managerOrigin) {
       if (!isId(id) || !aiActors.has(actor) || (patch === undefined) === (experimentRun === undefined) ||
           (patch !== undefined && (!patch || typeof patch !== 'object' || Array.isArray(patch)))) {
         throw new InputError('提案需要独立 ID、AI 来源和项目修改数据。')
@@ -580,7 +581,7 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
           taskBasisRevision: taskBasis.taskBasisRevision, observedRevision: taskBasis.observed.revision,
           purposeChanged: taskBasis.observed.purposeChanged } }) }
       const proposal = { id, actor, reviewId: randomUUID(), basedOnRevision: current.revision, createdAt: new Date().toISOString(),
-        ...proposalEffects(current, next, changes), patch,
+        ...proposalEffects(current, next, changes), patch, ...(managerOrigin && { managerOrigin }),
         ...(experimentRun && { experimentRun }),
         ...(managementReview && { managementReview }),
         ...(workerResult && { workerResult: { ...workerResult, evidenceCount: workerResult.evidence.length, irCount: workerResult.ir.length,
@@ -642,7 +643,7 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
         ...(editable && { patch: proposal.patch }), previousReviewId: proposal.predecessorReviewId ?? null,
         reviewedBy: proposal.reviewedBy ?? proposal.actor, changedAt: proposal.reviewChangedAt ?? proposal.renewedAt ?? proposal.createdAt }
     },
-    editCandidate(id, command) {
+    editCandidate(id, command, managerEdit) {
       if (!command || typeof command !== 'object' || Array.isArray(command) ||
           Object.keys(command).some(key => !['reviewId', 'basisRevision', 'patch', 'rebase'].includes(key)) ||
           !isId(command.reviewId) || !Number.isSafeInteger(command.basisRevision) || command.basisRevision < 0 ||
@@ -652,6 +653,8 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       if (previous.reviewId !== command.reviewId || previous.basedOnRevision !== command.basisRevision) {
         throw new CollaborationError(409, '候选修改已更新，请核对新版本。', { reviewId: previous.reviewId, basisRevision: previous.basedOnRevision })
       }
+      if (managerEdit && (!previous.managerOrigin || previous.managerOrigin.managerId !== managerEdit.managerId ||
+          previous.managerOrigin.action !== 'candidate' || command.rebase)) throw new CollaborationError(403, '只能修改自身当前版本的候选。')
       if (!canRenewProposal(previous) || !canRenewProposal({ ...previous, patch: command.patch })) {
         throw new CollaborationError(403, '只有普通画布提案支持就地编辑。')
       }
@@ -660,7 +663,10 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       if (command.patch.revision !== world.revision || (stale && !command.rebase)) {
         throw new CollaborationError(409, '项目依据已变化，请核对最新变更后再修改候选。', { currentRevision: world.revision })
       }
-      if (!stale && isDeepStrictEqual(command.patch, previous.patch)) return this.candidate(id, previous.reviewId)
+      if (!stale && isDeepStrictEqual(command.patch, previous.patch)) {
+        managerEdit?.finish()
+        return this.candidate(id, previous.reviewId)
+      }
       const { current, next } = preview(command.patch, previous.actor, false)
       const changes = describeChanges(current, next)
       if (!changes.length) throw new InputError('候选修改没有效果；如不再需要请拒绝提案。')
@@ -668,8 +674,9 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       // Keep the original proposer; editing a draft is neither executing it nor accepting its claims.
       const edited = { id, actor: previous.actor, createdAt: previous.createdAt, submittedPatch: previous.submittedPatch ?? previous.patch,
         basedOnRevision: current.revision, predecessorReviewId: previous.reviewId, reviewId: randomUUID(),
-        reviewedBy: 'user', reviewChangedAt: new Date().toISOString(), ...proposalEffects(current, next, changes), patch: command.patch }
-      if (!storage.replace(previous, edited)) throw new CollaborationError(409, '编辑期间候选发生了变化，请重新核对。')
+        reviewedBy: managerEdit ? 'manager:' + managerEdit.managerId : 'user', reviewChangedAt: new Date().toISOString(),
+        ...(previous.managerOrigin && {managerOrigin:previous.managerOrigin}), ...proposalEffects(current, next, changes), patch: command.patch }
+      if (!storage.replace(previous, edited, managerEdit?.finish)) throw new CollaborationError(409, '编辑期间候选发生了变化，请重新核对。')
       broadcast('collaboration')
       return this.candidate(id, edited.reviewId)
     },
@@ -721,8 +728,9 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       if (reviewId !== undefined && !isId(reviewId)) throw new InputError('请提供当前提案审阅标识。')
       const proposal = storage.get(id)
       if (!proposal) throw new CollaborationError(404, '提案不存在或已处理。')
-      if (((basisRevision !== undefined || proposal.renewedAt || proposal.predecessorReviewId) && basisRevision !== proposal.basedOnRevision) ||
-          ((reviewId !== undefined || proposal.renewedAt || proposal.predecessorReviewId) && reviewId !== proposal.reviewId)) {
+      const exactReview = proposal.managerOrigin?.action === 'candidate' || proposal.renewedAt || proposal.predecessorReviewId
+      if (((basisRevision !== undefined || exactReview) && basisRevision !== proposal.basedOnRevision) ||
+          ((reviewId !== undefined || exactReview) && reviewId !== proposal.reviewId)) {
         throw new CollaborationError(409, '提案依据已更新，请重新审阅。', { basisRevision: proposal.basedOnRevision })
       }
       if (action === 'apply') {

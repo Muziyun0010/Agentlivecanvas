@@ -688,6 +688,7 @@ function managerReviewPrompt({ basisRevision, agenda }) {
     '判断能否立即派工时，优先选择也在任务 readyWorkerIds 中的 Worker。其他候选仍可安排，需要等待监听端上线或由用户启动。',
     '复核任务依据使用 {"action":"task-review","reason":"理由","taskId":"任务ID","disposition":"basisOptions 中的选项"}。',
     '若运行中的普通任务有必要暂停，可对 pauseAllowed 为 true 的任务提交 {"action":"task-pause","taskId":"任务ID","reason":"暂停理由"}，由用户审阅。',
+    '需人审阅的研究结构用 {"action":"candidate","reason":"理由","anchorIds":["正式对象ID"],"patch":{"revision":当前版本,"nodes":[],"relations":[],"positions":[]}}。新对象须连到依据。该操作不安排执行。',
     '必要时可以按相同 taskId 与 reason 请求 cancel 或 unassign，不得自行终止进程。',
     packet,
   ].join('\n\n')
@@ -698,7 +699,7 @@ function decodeManagerChoice(text) {
   let choice
   try { choice = JSON.parse(text) } catch { throw new Error('Codex 未返回有效的管理判断 JSON。') }
   ensure(choice && typeof choice === 'object' && !Array.isArray(choice) &&
-    ['wait', 'suggest', 'task-review', 'assign', 'task-pause', 'cancel', 'unassign'].includes(choice.action) &&
+    ['candidate', 'wait', 'suggest', 'task-review', 'assign', 'task-pause', 'cancel', 'unassign'].includes(choice.action) &&
     typeof choice.reason === 'string' && choice.reason.trim() && choice.reason.length <= 1000,
   'Codex 未返回有效的管理判断 JSON。')
   return choice

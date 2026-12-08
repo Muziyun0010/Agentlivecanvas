@@ -169,8 +169,8 @@ const catalog = [
     revision: { type: 'integer', minimum: 0 }, actor: actorType, message,
   }, ['revision', 'actor', 'message']), false),
   tool('workbench_worker', '执行已批准并分派给 MCP Worker 的研究任务。先在 manager 模式读取任务及当前 revision，再领取或继续任务，使用返回的租约读取固定依据、续期和报告进度。完成时可提交待人工审阅的证据、IR 或实验定义。', workerSchema, false),
-  tool('workbench_propose', '校验项目修改，或运行单次实验或参数扫描后生成完整的待审证据。使用读取所得 revision，二选一提交 patch 或 experimentRun。', {
-    ...object({ id: idType, actor: actorType, patch: patchSchema,
+  tool('workbench_propose', '提交待审修改。普通画布修改可以引用仍可读取的历史 revision；修订同一候选请保留 id 并提供其当前 reviewId，仅提交需要补充的字段。二选一提交 patch 或 experimentRun。', {
+    ...object({ id: idType, actor: actorType, reviewId: { ...idType, description:'修订已有普通画布候选时使用当前 reviewId。保留该候选的其他修改，且使用最新项目 revision。' }, patch: patchSchema,
       experimentRun: object({ ...experimentRequestFields,
         question: object({ id: idType, meaning: { enum: ['supports', 'contradicts'] },
           targetId: { ...idType, description: '提供 referenceEvidenceId 时可选。扫描可指定该问题的候选解释；单轮复验可指定原记录关联的候选解释。省略则直接关联问题。' },

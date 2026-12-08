@@ -1,7 +1,7 @@
-import { isDeepStrictEqual } from 'node:util'
 import { applyProjectPatch, defaultPlacement, InputError, resolveObject, titleOf } from './src/project.mjs'
 import { groupBounds, scopeData } from './src/canvas-projection.mjs'
 import { describeChanges } from './server-project-history.mjs'
+import { recordedGraphMatches } from './server-proposal-renewal.mjs'
 
 const collections = ['nodes', 'positions', 'relations', 'groups']
 const nodeLimit = 14
@@ -140,20 +140,42 @@ function replay(proposal, current, readHistorical) {
   }
   // Validate older proposals against what was reviewed when they were recorded.
   const actual = describeChanges(projectGraph(basis), projectGraph(proposed))
-    .map(change => [subjectKey(change.collection, change.id), JSON.parse(JSON.stringify(change))])
-  const recorded = changes.map(change => [subjectKey(change.collection, change.id), change])
-  if (!isDeepStrictEqual(new Map(recorded), new Map(actual))) return unavailable
+  if (!recordedGraphMatches(changes,actual)) return {...unavailable,basis,proposed,changes:actual,status:'historical'}
 
   return { ...state, status: 'ready', basis, proposed, changes }
 }
 
 export function candidateProjection(proposal, current, readHistorical) {
   const { basis, proposed, changes, ...state } = replay(proposal, current, readHistorical)
-  if (!basis) return state
+  if (!basis) {
+    // Even when a historical snapshot is missing or cannot be replayed by
+    // today's schema, the authored draft can still be inspected. It is not a
+    // validated patch and must never be accepted directly.
+    if(!changes.length||!proposal.patch)return state
+    const prior=readHistorical(proposal.basedOnRevision)
+    const before={},after={}
+    const visible=[]
+    for(const key of collections) {
+      before[key]=[];after[key]=[]
+      const originals=byId(prior?.[key]??[]),live=byId(current[key]??[]),authored=byId(proposal.patch[key]??[])
+      for(const change of changes.filter(c=>c.collection===key)) {
+        const old=live.get(change.id)??originals.get(change.id),entry=authored.get(change.id)
+        if(!old&&!entry)continue
+        if(old)before[key].push(old)
+        if(change.operation!=='remove'&&entry)after[key].push({...old,...entry,
+          ...(key==='nodes'&&!old&&{parentId:entry.parentId??change.space??null}),
+          ...(key==='positions'&&live.has(change.id)&&change.operation==='add'&&live.get(change.id))})
+        else if(change.operation!=='remove'&&old)after[key].push(old)
+        visible.push({...change,operation:change.operation==='add'&&live.has(change.id)?'update':change.operation})
+      }
+    }
+    if(!visible.length)return {...state,changes}
+    return {...state,status:'historical',changes:visible,before,after,affectedViews:proposal.affectedViews??[]}
+  }
   const rows = new Set(changes.map(({ collection, id }) => subjectKey(collection, id)))
   const overlay = world => Object.fromEntries(collections.map(key =>
     [key, (world[key] ?? []).filter(row => rows.has(subjectKey(key, row.id)))]))
-  return { ...state, before: overlay(basis), after: overlay(proposed), affectedViews: proposal.affectedViews ?? [] }
+  return { ...state, changes:changes.map(({diff,...change})=>change), before: overlay(basis), after: overlay(proposed), affectedViews: proposal.affectedViews ?? [] }
 }
 
 export function proposalStructure(proposal, current, { collection, subjectId }, readHistorical) {

@@ -17,7 +17,7 @@ const keyOf = ({ id, reviewId }) => id + ':' + reviewId
 const anchor = ({ x, y }) => ({ '--world-x': x + 'px', '--world-y': y + 'px' })
 const path = (projectId, id, section = '') => projectUrl('/api/collaboration/proposals/' + encodeURIComponent(id) + section, projectId)
 const brief = text => text?.trim().slice(0, 96).toWellFormed()
-const proposalTitle = proposal => proposal.managementReview?.title || proposal.workerResult?.taskTitle || proposal.changes.find(c=>c.collection==='nodes')?.title || proposal.changes[0]?.title || uiText('候选修改')
+const proposalTitle = proposal => proposal.managementReview?.title || proposal.workerResult?.taskTitle || (proposal.remainingChanges??proposal.changes).find(c=>c.collection==='nodes')?.title || (proposal.remainingChanges??proposal.changes)[0]?.title || uiText('候选修改')
 const proposalActor = proposal => ({gpt:'ChatGPT',codex:'Codex',agent:proposal.managerOrigin?.managerId||'AI'})[proposal.actor]||proposal.actor
 const overlaps = (a,b) => a.x<b.x+b.w && a.x+a.w>b.x && a.y<b.y+b.h && a.y+a.h>b.y
 const readCandidate = (id, proposal, signal) =>
@@ -57,30 +57,34 @@ function CandidateSurface({ panel, focus, ...props }) {
     const el = panel.current
     const host = el?.parentElement
     if (!host) return
+    const toolbar = host.closest('.viewport')?.querySelector('.board-bottom')
     const update = () => {
+      const gap = 12
+      const bottomLimit = toolbar ? Math.max(gap*2,Math.min(host.clientHeight,toolbar.getBoundingClientRect().top-host.getBoundingClientRect().top-gap)) : host.clientHeight
+      el.style.maxHeight = Math.max(0,bottomLimit-gap*2)+'px'
       const screenX = x => (x - camera.x) * camera.z
       const screenY = y => (y - camera.y) * camera.z
       const right = screenX(focus.at.x), left = screenX(focus.anchorBox?.x ?? focus.at.x)
       const top = screenY(focus.at.y)
       const width = el.offsetWidth, height = el.offsetHeight
-      const gap = 12
       const slide = (value, total, size) => Math.max(gap, Math.min(value, total - gap - size))
       if (right + width + gap * 2 <= host.clientWidth && right >= 0) {
         el.style.left = right + gap + 'px'
-        el.style.top = slide(top + 20, host.clientHeight, height) + 'px'
+        el.style.top = slide(top + 20, bottomLimit, height) + 'px'
       } else if (left - width - gap * 2 >= 0 && left <= host.clientWidth) {
         el.style.left = left - width - gap + 'px'
-        el.style.top = slide(top + 20, host.clientHeight, height) + 'px'
+        el.style.top = slide(top + 20, bottomLimit, height) + 'px'
       } else {
         const bottom = screenY(focus.anchorBox ? focus.anchorBox.y + focus.anchorBox.h : focus.at.y)
-        const below = host.clientHeight - bottom >= height + gap * 2 || top < height + gap * 2
+        const below = bottomLimit - bottom >= height + gap * 2 || top < height + gap * 2
         el.style.left = slide(left, host.clientWidth, width) + 'px'
-        el.style.top = slide(below ? bottom + gap : top - height - gap, host.clientHeight, height) + 'px'
+        el.style.top = slide(below ? bottom + gap : top - height - gap, bottomLimit, height) + 'px'
       }
     }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(el); observer.observe(host)
+    if(toolbar)observer.observe(toolbar)
     return () => observer.disconnect()
   }, [camera, focus, panel])
   return <section ref={panel} {...props}/>
@@ -100,7 +104,7 @@ function rowsForScope(view, detail, graph, proposal, drafts) {
     return base && { ...base, ...drafts?.[id]?.position }
   }
   const subjects = new Map()
-  const rows = [...(detail?.changes ?? proposal.changes)].sort((a, b) => Number(b.collection === 'nodes') - Number(a.collection === 'nodes'))
+  const rows = [...(detail?.changes ?? proposal.remainingChanges ?? proposal.changes)].sort((a, b) => Number(b.collection === 'nodes') - Number(a.collection === 'nodes'))
   for (const change of rows) {
     const { id, collection, operation } = change
     if (collection === 'relations') {
@@ -129,7 +133,7 @@ function rowsForScope(view, detail, graph, proposal, drafts) {
     const prev = beforeNodes.get(id)
     const next = afterNodes.get(id)
     const leaving = !newHere || operation === 'remove'
-    const state = leaving ? 'remove' : !oldHere || operation === 'add' ? 'add' : 'update'
+    const state = leaving ? 'remove' : !present && (!oldHere || operation === 'add') ? 'add' : 'update'
     const place = { ...defaultPlacement, ...(leaving ? oldPlace ?? newPlace : newPlace), ...drafts?.[id]?.position }
     const content = (next ?? prev ?? graph.nodes.get(id))
     const resolved = content?.sourceId ? object(content.sourceId) : content
@@ -156,19 +160,21 @@ function CandidateCard({ row, renderSkin, active, stale, editable, editing, susp
   const { place, content = {}, text = '' } = row
   const kind = content.kind ?? 'note', colors = notePalette(kind, content.color)
   const node = { ...place, id: row.id, data: { kind, ports: content.ports } }
-  const interactive = row.operation !== 'remove' && !suspended && (active || row.operation === 'add')
+  const preview = active || row.operation === 'add'
+  const interactive = !suspended && preview
+  const status = uiText(row.operation==='remove'?'待移除':row.operation==='add'?'新增候选':'修改候选')
   const stop = event => event.stopPropagation()
   return <div className="candidate-trace world-anchor" data-operation={row.operation} data-active={active}
-    data-stale={stale || undefined} data-interactive={interactive || undefined} data-editing={editing || undefined}
+    data-stale={stale || undefined} data-preview={preview} data-interactive={interactive || undefined} data-editing={editing || undefined}
     data-board-control data-candidate-control tabIndex={interactive ? 0 : undefined}
     aria-label={titleOf({text})} title={editing ? undefined : uiText('双击编辑候选 · 拖动调整位置')}
     style={{ ...anchor(place), '--trace-w': place.w + 'px', '--trace-h': place.h + 'px', '--trace-angle': place.angle + 'rad' }}
     onPointerDownCapture={event => {
-      if (!interactive || event.button !== 0 || event.target.closest('textarea')) return
+      if (!interactive || event.button !== 0 || event.target.closest('textarea,button')) return
       stop(event)
       if (!onSelect()) return
       event.currentTarget.focus({preventScroll:true})
-      if (!editable || !row.canMove) return
+      if (!editable || !row.canMove || row.operation==='remove') return
       event.currentTarget.setPointerCapture(event.pointerId)
       start.current = { x: event.clientX, y: event.clientY, position: place, z: camera.z, id: event.pointerId, moved: false }
     }} onPointerMoveCapture={event => {
@@ -208,12 +214,13 @@ function CandidateCard({ row, renderSkin, active, stale, editable, editing, susp
       onMove({ x: place.x + direction[0] * step, y: place.y + direction[1] * step })
     }}>
     <article className="research-note candidate-note" data-kind={kind} data-tone={colors.dark ? 'dark' : 'light'}
-      style={{'--node-surface':colors.bg,'--node-ink':colors.ink,'--node-muted':colors.muted,'--node-accent':colors.cardAccent,
+      style={{'--node-surface':colors.bg,'--node-ink':'var(--ink)','--node-muted':'var(--secondary)','--node-accent':colors.accent,
         '--title-lines':place.h>=150?2:1}}>
       {renderSkin(node, colors)}
       <div className="note-surface-content">
         <header className="note-meta"><span className="note-type"><i className="kind-symbol"/>{kinds[kind] ?? kind}</span>
-          <small className="candidate-note-status">{uiText(row.operation==='remove'?'待移除':stale?'待复核':'候选')}</small></header>
+          <button type="button" className="candidate-note-status" disabled={suspended} title={titleOf({text})}
+            onClick={event=>{stop(event);onSelect()}}>{status}{stale?' · '+uiText('待复核'):''}</button></header>
         {editing ? <textarea ref={input} data-candidate-text aria-label={uiText('候选内容')} maxLength={20000}
           value={text} onChange={event=>onText(event.target.value)} onBlur={onFinishEdit}/>
           : <><h2>{titleOf({text})}</h2><div className="note-description"><ResearchContent text={text.trim().split('\n').slice(1).join('\n')}
@@ -281,7 +288,9 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
   const exact=open&&details[keyOf(open)]
   const changedReview=notice&&notice.reviewId!==open?.reviewId&&notice.reviewId!==open?.previousKey
   const stale=exact&&(exact.projectionRevision??exact.basisRevision)!==world.revision
-  const needsRenewal=exact&&exact.basisRevision!==world.revision&&!stale&&exact.renewalStatus==='ready'
+  const needsRenewal=exact&&exact.basisRevision!==world.revision&&!stale&&['ready','review'].includes(exact.renewalStatus)
+  const alternatives=exact?.alternatives??[]
+  const needsChoice=needsRenewal&&exact.renewalStatus==='review'
   const editable=Boolean(exact?.editable&&!stale&&!changedReview&&!suspended&&!busy)
   const activeRows=open&&rowsForScope(view,exact,graph,notice?.reviewId===open.reviewId?notice:open,drafts)
   const focus=activeRows?.find(row=>row.id===open.subjectId)??activeRows?.[0]??(open&&{
@@ -332,9 +341,9 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
       }
       if(needsRenewal&&(action==='apply'||action==='save'||action==='renew')) {
         const plan=await workspaceRequest(path(world.id,open.id,'/renewal'))
-        if(plan.reviewId!==exact.reviewId||plan.status!=='ready'||plan.currentRevision!==world.revision)
+        if(plan.reviewId!==exact.reviewId||!['ready','review'].includes(plan.status)||plan.currentRevision!==world.revision)
           throw new Error(uiText('原依据有重叠变化，请切换到提案详情核对。'))
-        const updated=await workspaceRequest(path(world.id,open.id,'/renewal'),{...token,revision:plan.currentRevision})
+        const updated=await workspaceRequest(path(world.id,open.id,'/renewal'),{...token,revision:plan.currentRevision,acceptAlternatives:plan.status==='review'&&needsChoice})
         adopt(await readCandidate(world.id,updated))
       }
       if(action==='save'||action==='apply'&&dirty) {
@@ -354,7 +363,7 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
   if(!proposals.length&&!open)return null
   const candidates=[...relevant]
   if(open&&!candidates.some(row=>row.id===open.id))candidates.push(open)
-  const markerSlots=new Map(),occupied=[]
+  const occupied=[]
   // Preserve independent groups. A later overlapping group never covers an
   // earlier one; the selected group's full preview takes precedence.
   const groups=candidates.map(proposal=>{
@@ -365,7 +374,7 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
   }).sort((a,b)=>Number(b.current)-Number(a.current))
   for(const group of groups) {
     const bounds=group.rows.filter(row=>row.place&&row.operation!=='remove').map(row=>nodeAABB(row.place))
-    group.show=group.current||(!open&&!bounds.some(a=>occupied.some(b=>overlaps(a,b))))
+    group.show=group.current||!bounds.some(a=>occupied.some(b=>overlaps(a,b)))
     if(group.show)occupied.push(...bounds)
   }
   const scopeTitle=id=>id===null?uiText('根画布'):titleOf(graph.nodes.get(id))
@@ -390,38 +399,30 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
         }}>{uiText`子空间 · ${ids.size} 待审`}</button>
     })}
     {[...groups].reverse().flatMap(({proposal,current,detail,rows,show})=>{
+      if(!show)return []
+      const staleRow=detail?(detail.projectionRevision??detail.basisRevision)!==world.revision:proposal.stale
+      const canProject=['ready','historical'].includes(detail?.projectionStatus)
+      const cards=rows.filter(row=>row.place&&canProject)
+      const edges=rows.filter(row=>row.points)
+      const hasProjection=cards.length||edges.length
       const primary=rows.find(row=>selected.includes(row.id))??rows[0]
-      if(!primary)return []
-      return rows.map(row=>{
-        const removed=row.operation==='remove'
-        const staleRow=detail?(detail.projectionRevision??detail.basisRevision)!==world.revision:proposal.stale
-        const moved=row.place&&row.oldPlace&&(row.place.x!==row.oldPlace.x||row.place.y!==row.oldPlace.y)
-        const ghost=show&&row.place&&detail?.projectionStatus==='ready'&&(row.operation==='add'||current||removed||moved)
-        const actual=row.id===focus?.id
-        const mark=row===primary||current||show&&row.operation==='add'
-        const slotKey=Math.round(row.at.x*camera.z/72)+':'+Math.round(row.at.y*camera.z/28)
-        const slot=markerSlots.get(slotKey)??0
-        if(mark)markerSlots.set(slotKey,slot+1)
-        return <div key={proposal.id+':'+row.id}>
-          {ghost&&<CandidateCard {...{row,renderSkin,suspended}} active={Boolean(current)} stale={staleRow}
-            editable={Boolean(detail?.editable&&!staleRow&&!busy&&!suspended&&(!current||!changedReview))}
-            editing={Boolean(current&&editable&&editingSubject===row.id)} onSelect={()=>selectCandidate(proposal,row.id)}
-            onEdit={()=>setEditingSubject(row.id)} onFinishEdit={()=>setEditingSubject(null)}
-            onMove={position=>draft(row.id,{position})} onText={text=>draft(row.id,{text})}/>}
-          {show&&row.points&&(current||!staleRow)&&<div className="candidate-edge-line world-anchor" aria-hidden="true"
-            style={{...anchor(row.points[0]),'--edge-length':Math.hypot(row.points[1].x-row.points[0].x,row.points[1].y-row.points[0].y)+'px',
-              '--edge-angle':Math.atan2(row.points[1].y-row.points[0].y,row.points[1].x-row.points[0].x)+'rad'}}/>}
-          {mark&&<button type="button" className="candidate-mark world-anchor" data-board-control data-candidate-control
-            data-proposal={proposal.id} data-subject={row.id} data-operation={row.operation}
-            aria-expanded={Boolean(current&&actual)} style={{...anchor(row.at),'--mark-shift':slot*22+'px'}} disabled={suspended||busy}
-            title={proposalActor(proposal)+' · '+proposalTitle(proposal)} aria-label={uiText('就地审阅候选修改')} onClick={()=>{
-              if(current&&actual&&!dirty)close()
-              else selectCandidate(proposal,row.id)
-            }}><span aria-hidden="true">{removed?'−':row.operation==='add'?'+':'◇'}</span>
-            {row===primary&&<span className="candidate-mark-word">{proposalTitle(proposal).slice(0,16)}{staleRow?' · '+uiText('待复核'):''}</span>}
-          </button>}
-        </div>
-      })
+      return <div key={proposal.id} className="candidate-group" data-active={current}>
+        {cards.map(row=><CandidateCard key={row.id} {...{row,renderSkin,suspended}} active={Boolean(current)} stale={staleRow}
+          editable={Boolean(detail?.editable&&!staleRow&&!busy&&!suspended&&(!current||!changedReview))}
+          editing={Boolean(current&&editable&&editingSubject===row.id)} onSelect={()=>selectCandidate(proposal,row.id)}
+          onEdit={()=>setEditingSubject(row.id)} onFinishEdit={()=>setEditingSubject(null)}
+          onMove={position=>draft(row.id,{position})} onText={text=>draft(row.id,{text})}/>)}
+        {edges.map(row=><div key={row.id} className="candidate-edge-line world-anchor" data-operation={row.operation}
+          style={{...anchor(row.points[0]),'--edge-length':Math.hypot(row.points[1].x-row.points[0].x,row.points[1].y-row.points[0].y)+'px',
+            '--edge-angle':Math.atan2(row.points[1].y-row.points[0].y,row.points[1].x-row.points[0].x)+'rad'}} aria-hidden="true"/>)}
+        {(current?edges:!cards.length?edges.slice(0,1):[]).map(row=><button key={row.id} type="button"
+          className="candidate-edge-label world-anchor" data-board-control data-candidate-control
+          style={anchor(row.at)} disabled={suspended||busy} onClick={()=>selectCandidate(proposal,row.id)}
+          title={proposalTitle(proposal)}>{row.text||uiText('候选连线')}</button>)}
+        {!hasProjection&&primary?.anchorBox&&<button type="button" className="candidate-anchor-label world-anchor"
+          data-board-control data-candidate-control style={anchor({x:primary.anchorBox.x+primary.anchorBox.w,y:primary.anchorBox.y})}
+          disabled={suspended||busy} title={proposalTitle(proposal)} onClick={()=>selectCandidate(proposal,primary.id)}>{uiText('待审修改')}</button>}
+      </div>
     })}
     {open&&focus&&<CandidateSurface role="region" className="candidate-inline" {...{panel,focus}} data-board-control data-candidate-control
       aria-label={uiText('画布候选修改')} tabIndex={-1}
@@ -437,9 +438,27 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
       </header>
       {exact&&changedReview&&<p role="status">{uiText('这份候选已有新版本。')}</p>}
       {exact&&stale&&!changedReview&&<p role="status">{uiText('项目依据已变化。先核对此修改，再采纳。')}</p>}
+      {exact?.projectionStatus==='historical'&&<p role="status">{uiText('历史候选预览，仍需核对实际依据。')}</p>}
       {exact?.renewalStatus==='conflict'&&exact.conflicts?.length>0&&<div className="candidate-conflicts">{exact.conflicts.slice(0,4).map((conflict,i)=>
         <p key={i}>{conflict.title||conflict.id} · {conflict.fields?.join(', ')||conflict.reason}</p>)}</div>}
-      {needsRenewal&&<p role="status">{uiText('已按最新画板预览，采纳时同步更新依据。')}</p>}
+      {exact?.renewalStatus==='conflict'&&<p role="status">{uiText('有无法直接合并的修改，请查看冲突内容。')}</p>}
+      {exact&&!stale&&exact.projectionStatus==='historical'&&<p role="status">{uiText('此历史候选只能查看，尚未通过当前结构校验。')}</p>}
+      {needsChoice&&<details className="candidate-alternatives" open>
+        <summary>{uiText('已有内容更新或引用依据变化')}</summary>
+        {alternatives.map((item,i)=>{
+          const before=exact.before?.[item.collection]?.find(row=>row.id===item.id)
+          const after=exact.after?.[item.collection]?.find(row=>row.id===item.id)
+          const value=(row,field)=>row?.[field]===undefined?uiText('未设置'):typeof row[field]==='string'?row[field]:JSON.stringify(row[field],null,2)
+          return <details key={i} className="candidate-alternative">
+            <summary>{item.title||item.id} · {item.fields?.join(', ')}</summary>
+            {item.reason==='dependency-changed'?<p>{uiText('引用对象已经改变；采纳前确认原研究结果仍适用。')}</p>:item.collection==='outline'?<p>{uiText('项目大纲有不同版本，请检查下方变更。')}</p>:
+              item.fields?.map(field=><div key={field} className="candidate-field-diff"><small>{field}</small><del>{value(before,field)}</del><ins>{value(after,field)}</ins></div>)}
+          </details>
+        })}
+      </details>}
+      {exact?.outlineChange&&<details className="candidate-alternative"><summary>{uiText('项目大纲变更')}</summary>
+        <div className="candidate-field-diff"><del>{exact.outlineChange.before?.text}</del><ins>{exact.outlineChange.after?.text}</ins></div>
+      </details>}
       {!exact?<p>{uiText('正在读取修改提案…')}</p>:editable&&focus.canLabel
         ?<textarea data-candidate-text rows={2} maxLength={500} aria-label={uiText('连接名称')} value={focus.text??''}
           onChange={event=>draft(focus.id,{label:event.target.value})}/>
@@ -450,10 +469,9 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
           {(stale||!exact?.editable)&&onOpenProposal&&button(uiText('查看提案详情'),'details',()=>{
             close();onOpenProposal(open.id,exact?.reviewId??open.reviewId)
           },busy||dirty)}
-          {needsRenewal&&button(uiText('核对新依据'),'renew',()=>run('renew'),busy||dirty||suspended)}
           {dirty&&button(uiText('保存候选'),'save',()=>run('save'),!editable)}
           {button(uiText('拒绝整组'),'dismiss',()=>run('dismiss'),busy||!exact||exact.status!=='pending')}
-          {button(uiText('采纳整组'),'apply',()=>run('apply'),busy||stale||suspended||!exact||exact.status!=='pending'||dirty&&!editable)}
+          {button(uiText(needsChoice?'采纳并更新现有内容':'采纳整组'),'apply',()=>run('apply'),busy||stale||suspended||!exact||exact.status!=='pending'||dirty&&!editable||exact.renewalStatus==='redundant'||exact.projectionStatus==='historical')}
         </>}
       </footer>
     </CandidateSurface>}

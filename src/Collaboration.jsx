@@ -298,7 +298,7 @@ function receiptEvidenceAvailable(node, evidence) {
 export function ProposalReceipt({ row, projectId, heading, onClose, onOpenWorker, onLocateEvidence }) {
   const evidence = row.status === 'applied' && row.experimentEvidence
   return <section className="proposal-receipt pane-section" aria-label={uiText("提案处理记录")}>
-    <h3 ref={heading} tabIndex={-1} data-status={row.status}>{receiptLabels[row.status]}{row.subject && ` · ${row.subject}`}</h3>
+    <h3 ref={heading} tabIndex={-1} data-status={row.status}>{row.resolution==='already-reflected'?uiText('已由现有内容覆盖'):receiptLabels[row.status]}{row.subject && ` · ${row.subject}`}</h3>
     <p><ReceiptBasis row={row}/> <ReceiptDate row={row}/></p>
     <p>{uiText("提案 ID ")}<code>{row.id}</code></p>
     <div className="pane-actions">
@@ -358,7 +358,7 @@ function ProposalReceipts({ projectId, recent, total, selected, disabled, summar
             if (!disabled) onOpen(row)
           }}>
           <span className="inspect-item-text">
-            <strong data-status={row.status}>{receiptLabels[row.status]} · {row.subject || row.id}</strong>
+            <strong data-status={row.status}>{row.resolution==='already-reflected'?uiText('已由现有内容覆盖'):receiptLabels[row.status]} · {row.subject || row.id}</strong>
             <small><ReceiptBasis row={row}/> <ReceiptDate row={row}/>{row.subject && <> · <code>{row.id}</code></>}</small>
           </span>
         </a>

@@ -119,7 +119,7 @@ node scripts/workbench-worker.mjs listen-manager --project example-project --wor
 
 通过工作台发给 Codex 的用户请求和实际生成的回帖可在 `messages.items[].codexRun` 查看对应任务。请求显示最新尝试，回帖显示生成那条回帖的尝试。`status`、`lastTransition` 和 `lastPhase` 来自已保存的任务记录，当前活动仍从 `context` 中查看。`basisRevision` 是执行依据，笔记的 `contextRevision` 是写入版本。`requestMessageId`、`requestAvailable` 和可选的 `replyMessageId` 说明讨论两端是否还能定位。`retryOf` 链接上次尝试，`basisChangedAtResult` 与 `currentBasisChange` 分别表示回写时留下的依据变更与当前记录中的变更。
 
-`patch.revision` 来自最近一次读取。待审提案和原始预览随项目保存，重启后可继续审阅。提交同一份待审提案可使用原 ID 重试。普通画布提案过期后，可在「协作」保留原差异并检查最新版本。若改动及其引用依据兼容，可以更新提案依据并重新审阅。发现冲突时，请依照列出的对象和字段更新方案。Worker 回写、管理判断、讨论和重跑实验须依据最新项目重新提交。实时视角和分享的截图随在线会话过期。
+`patch.revision` 来自读取的项目版本。普通画布提案可基于仍保留的历史版本提交，并在当前画布上按对象 ID 和字段投影；已存在的对象以更新形式呈现，已体现在正式画布的修改不重复审阅。待审提案和原始预览随项目保存，重启后可继续审阅。重试原提交使用原 ID；补充或修订同一普通待审候选时使用原 ID、当前 `reviewId` 和最新项目 `revision`，只提交要更新的字段，其他候选改动保留。真正改变的同一字段或引用依据需要用户核对；不可核验的历史候选仍可查看，但不直接采纳。Worker 回写、管理判断、讨论和重跑实验须依据最新项目重新提交。实时视角和分享的截图随在线会话过期。
 
 用 `workbench_read` 的 `mode:"proposal", projectId, proposalId` 查询提案状态。`proposal.status` 为 `pending`（待审）、`applied`（已采纳）或 `dismissed`（已忽略）。已处理的回执记录 `basedOnRevision`、`resolvedRevision` 和 `resolvedAt`。处理后仍可用同一 ID 提交新的提案。要查某次审阅，请把提交时返回的 `reviewId` 与 `proposalId` 一起传入。`proposal.reviewPath` 可在工作台打开该审阅。省略两者可读取当前项目的处理回执，默认每页 12 条、最多 30 条。用 `receipts.nextOffset` 作为下次请求的 `offset`。
 

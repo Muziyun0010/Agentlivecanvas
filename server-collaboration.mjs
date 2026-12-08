@@ -176,6 +176,7 @@ function canvasSubjects(changes) {
 function checkEditScope(previous, patch, changes) {
   const subjects = canvasSubjects(previous.changes)
   const scopeError = () => new CollaborationError(409, '修改候选时须保留已审阅的对象 ID 和操作类型；其他变更请另建提案。')
+  if(!isDeepStrictEqual(previous.patch.outline,patch.outline))throw scopeError()
   if (!isDeepStrictEqual(subjects, canvasSubjects(changes))) throw scopeError()
   for (const [key, collection, remove] of [['nodes', 'nodes'], ['positions', 'nodes'], ['relations', 'relations'], ['groups', 'groups'],
     ['removeNodes', 'nodes', true], ['removeRelations', 'relations', true], ['removeGroups', 'groups', true]]) {
@@ -213,6 +214,32 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
   const streams = new Map()
   let attentionOrder = 0
   let listenerDeadline, listenerChange
+  let planRevision
+  const renewalPlans=new Map()
+  function reviewPlan(proposal,world) {
+    if(!canRenewProposal(proposal)||proposal.basedOnRevision===world.revision)return null
+    if(planRevision!==world.revision){planRevision=world.revision;renewalPlans.clear()}
+    const key=proposal.id+':'+proposal.reviewId
+    if(!renewalPlans.has(key)){
+      if(renewalPlans.size>=proposalLimit*2)renewalPlans.clear()
+      try { renewalPlans.set(key,planProposalRenewal(proposal,readHistorical(proposal.basedOnRevision),world,{humanReview:true})) }
+      catch(error){
+        console.warn('Could not project candidate '+proposal.id,error.message)
+        renewalPlans.set(key,{status:'unavailable',reason:'proposal-cannot-be-replayed',basisRevision:proposal.basedOnRevision,currentRevision:world.revision})
+      }
+    }
+    return renewalPlans.get(key)
+  }
+  function settleReflected(world) {
+    for(const proposal of storage.list()) {
+      // A fully reflected draft no longer needs a second approval. Keep
+      // its review version and record why it closed, without claiming that
+      // the user accepted that particular proposal.
+      try {
+        if(reviewPlan(proposal,world)?.status==='redundant')storage.dismiss(proposal,'already-reflected')
+      } catch(error){console.warn('Could not reconcile candidate '+proposal.id,error.message)}
+    }
+  }
 
   function releaseStream(stream) {
     clearInterval(streams.get(stream))
@@ -376,7 +403,13 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
         return row
       }),
       workerListeners: workerListenerStates(world),
-      proposals: storage.list().map(proposal => summarizeProposal(proposal, revision ?? world.revision)),
+      proposals: storage.list().flatMap(proposal => {
+        const plan=reviewPlan(proposal,world)
+        if(plan?.status==='redundant')return []
+        const summary=summarizeProposal(proposal,revision??world.revision)
+        return [{...summary,...(plan&&{reviewState:plan.status}),
+          ...(plan?.changes&&{remainingChanges:plan.changes.map(({diff,...change})=>change)})}]
+      }),
       proposalReceipts, proposalReceiptCount,
     }
   }
@@ -457,8 +490,10 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       stream.once('close', () => releaseStream(stream))
     },
     projectChanged(revision) {
+      const hadPending=storage.count()>0
+      if(hadPending)settleReflected(readProject())
       broadcast('project', { revision })
-      if (storage.count()) broadcast('collaboration')
+      if (hadPending) broadcast('collaboration')
     },
     progressChanged() { broadcast('collaboration') },
     executionPoolChanged() { broadcast('collaboration') },
@@ -529,7 +564,7 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       if (!image) throw new CollaborationError(404, '没有该参与者目前分享的截图。')
       return image
     },
-    propose({ id, actor = 'agent', patch, experimentRun }, withinInsert, workerResult, managerOrigin) {
+    propose({ id, actor = 'agent', patch, experimentRun, reviewId }, withinInsert, workerResult, managerOrigin) {
       if (!isId(id) || !aiActors.has(actor) || (patch === undefined) === (experimentRun === undefined) ||
           (patch !== undefined && (!patch || typeof patch !== 'object' || Array.isArray(patch)))) {
         throw new InputError('提案需要独立 ID、AI 来源和项目修改数据。')
@@ -552,10 +587,43 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
         : proposal.experimentRun === undefined && isDeepStrictEqual(proposal.submittedPatch ?? proposal.patch, patch))
       const previous = storage.get(id)
       if (previous) {
-        if (!matches(previous)) throw new CollaborationError(409, '提案 ID 已被占用。')
-        return summarizeProposal(previous, readProject().revision)
+        if(matches(previous))return summarizeProposal(previous,readProject().revision)
+        // A follow-up to an existing draft uses its exact review ID. Merge
+        // the amended fields, keeping the rest of that draft and its identity.
+        if(reviewId!==previous.reviewId||actor!==previous.actor||previous.managerOrigin||managerOrigin||workerResult||withinInsert||
+          !canRenewProposal(previous)||!canRenewProposal({patch,changes:[]})||experimentRun)
+          throw new CollaborationError(409,'提案已有内容；修订时请读取当前 reviewId。')
+        const world=readProject()
+        if(patch.revision!==world.revision)throw new CollaborationError(409,'修订已有候选时请读取当前项目。',{revision:world.revision})
+        const plan=reviewPlan(previous,world)
+        if(plan&&!['ready','redundant'].includes(plan.status))throw new CollaborationError(409,'已有候选仍有待选择的变更，请先核对。')
+        const merged=structuredClone(plan?.patch??(plan?.status==='redundant'?{revision:world.revision}:previous.patch))
+        merged.revision=world.revision
+        if(patch.outline)merged.outline={...merged.outline,...patch.outline}
+        for(const [key,remove] of [['nodes','removeNodes'],['positions'],['relations','removeRelations'],['groups','removeGroups']]){
+          const rows=new Map((merged[key]??[]).map(row=>[row.id,row]))
+          const removed=new Set(remove?merged[remove]??[]:[])
+          for(const row of patch[key]??[]){rows.set(row.id,{...rows.get(row.id),...row});removed.delete(row.id)}
+          for(const id of remove?patch[remove]??[]:[]){rows.delete(id);removed.add(id)}
+          if(rows.size)merged[key]=[...rows.values()];else delete merged[key]
+          if(remove){if(removed.size)merged[remove]=[...removed];else delete merged[remove]}
+        }
+        if(merged.removeNodes)merged.positions=merged.positions?.filter(row=>!merged.removeNodes.includes(row.id))??[]
+        const {current,next}=preview(merged,actor,false)
+        const changes=describeChanges(current,next)
+        if(!changes.length)throw new InputError('修订后没有新增变更。')
+        const revised={id,actor,createdAt:previous.createdAt,basedOnRevision:current.revision,reviewId:randomUUID(),
+          predecessorReviewId:previous.reviewId,reviewedBy:actor,reviewChangedAt:new Date().toISOString(),
+          ...proposalEffects(current,next,changes),patch:merged,submittedPatch:patch}
+        if(!storage.replace(previous,revised))throw new CollaborationError(409,'候选已有新修订，请重新读取。')
+        broadcast('collaboration')
+        return summarizeProposal(revised,current.revision)
       }
-      if (storage.count() >= proposalLimit) throw new CollaborationError(429, '待处理提案数量已达上限。')
+      if(reviewId!==undefined)throw new CollaborationError(409,'该待审版本已不存在。')
+      if (storage.count() >= proposalLimit) {
+        settleReflected(readProject())
+        if(storage.count()>=proposalLimit)throw new CollaborationError(429,'待处理提案数量已达上限。')
+      }
       if (experimentRun) {
         const world = readProject()
         if (world.revision !== experimentRun.revision) {
@@ -563,7 +631,8 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
         }
         patch = prepareExperimentEvidence(world, experimentRun)
       }
-      const { current, next } = preview(patch, actor, Boolean(workerResult))
+      const historical=!experimentRun&&!workerResult&&!managerOrigin&&!withinInsert&&canRenewProposal({patch,changes:[]})
+      const { current, next } = preview(patch, actor, Boolean(workerResult),historical)
       const changes = describeChanges(current, next)
       if (!changes.length) throw new InputError('提案没有修改项目内容。')
       const decision = (managerReview || taskReview || taskDispatch || taskPauseReview) && next.management.decisions.at(-1)
@@ -637,11 +706,10 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       if (!proposal) throw new CollaborationError(404, '找不到这版候选修改。')
       const editable = canRenewProposal(proposal)
       const world = readProject()
-      const plan = pending && editable && proposal.basedOnRevision !== world.revision
-        ? planProposalRenewal(proposal, readHistorical(proposal.basedOnRevision), world) : null
+      const plan = pending ? reviewPlan(proposal,world) : null
       // A compatible draft can be projected onto the latest World without
       // altering its stored review or silently accepting any of its changes.
-      const projected = plan?.status === 'ready'
+      const projected = ['ready','review'].includes(plan?.status)
         ? { ...proposal, basedOnRevision: world.revision, patch: plan.patch, changes: JSON.parse(JSON.stringify(plan.changes)) } : proposal
       const projection = candidateProjection(projected, world, readHistorical)
       const { status: projectionStatus, ...overlay } = projection
@@ -649,6 +717,8 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
         projectionRevision:projected.basedOnRevision, projectionStatus,
         renewalStatus:plan?.status ?? (proposal.basedOnRevision===world.revision?'current':'unavailable'),
         ...(plan?.status==='conflict' && { conflicts:plan.conflicts }),
+        ...(plan?.alternatives && { alternatives:plan.alternatives }),
+        ...(projected.patch?.outline && { outlineChange:{before:world.outline,after:{...world.outline,...projected.patch.outline}} }),
         editable: pending && editable && Boolean(proposal.reviewId) && projectionStatus === 'ready',
         status: pending ? 'pending' : storage.receipt(id, reviewId)?.status ?? 'superseded',
         ...(editable && { patch: proposal.patch }), previousReviewId: proposal.predecessorReviewId ?? null,
@@ -698,7 +768,8 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       const basisRevision = proposal.basedOnRevision
       const currentRevision = current.revision
       if (command !== undefined) {
-        if (!command || Object.keys(command).some(key => !['revision', 'basisRevision', 'reviewId'].includes(key)) ||
+        if (!command || Object.keys(command).some(key => !['revision', 'basisRevision', 'reviewId','acceptAlternatives'].includes(key)) ||
+            (command.acceptAlternatives!==undefined && typeof command.acceptAlternatives!=='boolean') ||
             !Number.isSafeInteger(command.revision) || command.revision < 0 ||
             !Number.isSafeInteger(command.basisRevision) || command.basisRevision < 0 ||
             (command.reviewId !== undefined && !isId(command.reviewId))) {
@@ -712,9 +783,9 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
         }
       }
       const basis = basisRevision === currentRevision ? current : readHistorical(basisRevision)
-      const plan = planProposalRenewal(proposal, basis, current)
+      const plan = planProposalRenewal(proposal, basis, current, {humanReview:true})
       if (command === undefined) return publicRenewal({ ...plan, reviewId: proposal.reviewId })
-      if (plan.status !== 'ready') {
+      if (plan.status !== 'ready' && !(plan.status==='review'&&command.acceptAlternatives===true)) {
         throw new CollaborationError(409, '这份提案需要重新修改或核对。', publicRenewal(plan))
       }
       const { current: verified, next } = preview(plan.patch, proposal.actor, false)

@@ -720,7 +720,13 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
   function openProject(id = projects.primaryId) {
     if (typeof id !== 'string' || (!rooms.has(id) && !projects.has(id))) throw new CollaborationError(404, '找不到该项目。')
     const read = () => readProject(id)
-    const propose = (patch, actor, workerWriteback) => preview(id, patch, actor, false, workerWriteback)
+    const propose = (patch, actor, workerWriteback, historical = false) => {
+      if(!historical || patch.revision===read().revision)return preview(id,patch,actor,false,workerWriteback)
+      const current=history.read(id,patch.revision)
+      if(!current)throw new CollaborationError(409,'找不到该历史依据，无法核验这份修改。',{revision:read().revision})
+      requireAssets(patch.nodes??[])
+      return {current,next:applyProjectPatch(current,patch,{judgmentActor:actor})}
+    }
     const write = (patch, actor, proposal) => commit(id, patch, actor, proposal)
     if (!rooms.has(id)) rooms.set(id, createCollaboration({ readProject: read, readHistorical: revision => history.read(id, revision),
       preview: propose, commit: write,

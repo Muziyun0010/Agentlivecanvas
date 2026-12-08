@@ -5,10 +5,20 @@ import { describeChanges } from './server-project-history.mjs'
 
 const collections = ['nodes', 'positions', 'relations', 'groups']
 const removals = { nodes: 'removeNodes', relations: 'removeRelations', groups: 'removeGroups' }
-const allowed = new Set(['revision', ...collections, ...Object.values(removals)])
+const allowed = new Set(['revision', 'outline', ...collections, ...Object.values(removals)])
 const nodeIdentity = ['parentId', 'sourceId', 'kind']
 const materialFields = ['text', 'format', 'drawing', 'media', 'sources', 'stable', 'semantic', 'experiment', 'experimentRun']
 const keyOf = ({ collection, id }) => `${collection}:${id}`
+
+// A review's title is derived presentation, not part of the historical edit.
+// Older versions did not attach node titles to position changes.
+export function recordedGraphMatches(recorded, actual) {
+  const index = changes => new Map(changes.filter(c=>collections.includes(c.collection)).map(c=>{
+    const { title, ...change } = JSON.parse(JSON.stringify(c))
+    return [keyOf(change),change]
+  }))
+  return equal(index(recorded),index(actual))
+}
 
 export function canRenewProposal(proposal) {
   const patch = proposal?.patch
@@ -35,13 +45,44 @@ function issue(collection, id, reason, fields, row) {
   return { collection, id, reason, ...(fields?.length && { fields }), ...(title && { title: title.slice(0, 120) }) }
 }
 
-function compare(basis, intended, current) {
+function compare(basis, intended, current, proposal, humanReview) {
   const target = Object.fromEntries(collections.map(collection => [collection, new Map(current[collection])]))
-  const writes = [], conflicts = []
+  const writes = [], conflicts = [], alternatives = []
   for (const collection of collections) {
     for (const id of new Set([...basis[collection].keys(), ...intended[collection].keys()])) {
       const before = basis[collection].get(id), after = intended[collection].get(id), live = current[collection].get(id)
       if (equal(before, after) || equal(after, live)) continue
+      if (humanReview && !before && after && live) {
+        // A stable ID has since entered the formal World. Treat the draft as
+        // an update to that object, not as another object at its old position.
+        if (collection === 'positions') continue
+        const authored = proposal.patch[collection]?.find(row=>row.id===id)
+        const sameIdentity = collection==='nodes' ? live.sourceId===after.sourceId
+          : collection==='relations' ? live.from===after.from && live.to===after.to
+          : collection==='groups' ? live.scope===after.scope : false
+        if(authored && sameIdentity) {
+          // The old create's scope and geometry describe its original
+          // placement, not an instruction to move an existing object back.
+          const values={...after}
+          if(collection==='nodes'&&Array.isArray(authored.sources)&&Array.isArray(live.sources)){
+            const sources=new Map(live.sources.map(source=>[source.id,source]))
+            for(const source of after.sources??[])sources.set(source.id,source)
+            values.sources=[...sources.values()]
+          }
+          const fields=Object.keys(authored).filter(key=>key!=='id'&&!(collection==='nodes'&&key==='parentId')&&!equal(values[key],live[key]))
+          // Execution records are evidence, not replaceable interpretations.
+          if(collection==='nodes'&&fields.includes('experimentRun')&&live.experimentRun) {
+            conflicts.push(issue(collection,id,'execution-record-changed',['experimentRun'],live));continue
+          }
+          if(fields.length) {
+            const entry={id,...Object.fromEntries(fields.map(key=>[key,values[key]]))}
+            target[collection].set(id,{...live,...entry})
+            writes.push({collection,id,before:live,after:target[collection].get(id),fields,entry})
+            alternatives.push(issue(collection,id,'existing-object-update',fields,live))
+          }
+          continue
+        }
+      }
       if (!before || !after) {
         if (!equal(before, live)) {
           conflicts.push(issue(collection, id, before ? 'delete-overlap' : 'id-in-use', fieldDelta(before ?? after, live), live))
@@ -57,17 +98,25 @@ function compare(basis, intended, current) {
         continue
       }
       const fields = fieldDelta(before, after).filter(key => !equal(after[key], live[key]))
-      const overlap = fields.filter(key => !equal(before[key], live[key]))
-      if (overlap.length) {
+      const merged={}
+      if(humanReview)for(const key of fields.filter(key=>key==='text'||key==='label')) {
+        if(!equal(before[key],live[key])&&[before[key],after[key],live[key]].every(v=>typeof v==='string')) {
+          const value=mergeText(before[key],after[key],live[key])
+          if(value!==undefined)merged[key]=value
+        }
+      }
+      const overlap = fields.filter(key => !equal(before[key], live[key]) && !Object.hasOwn(merged,key))
+      if (overlap.length && (!humanReview || overlap.some(key=>['sourceId','parentId','experimentRun'].includes(key)))) {
         conflicts.push(issue(collection, id, 'changed-field', overlap, live))
       } else if (fields.length) {
-        const entry = { id, ...Object.fromEntries(fields.map(key => [key, after[key]])) }
+        if(overlap.length) alternatives.push(issue(collection,id,'changed-field',overlap,live))
+        const entry = { id, ...Object.fromEntries(fields.map(key => [key, Object.hasOwn(merged,key)?merged[key]:after[key]])) }
         target[collection].set(id, { ...live, ...entry })
         writes.push({ collection, id, before, after, fields, entry })
       }
     }
   }
-  return { target, writes, conflicts }
+  return { target, writes, conflicts, alternatives }
 }
 
 function selectedPort(nodes, relation, field) {
@@ -197,7 +246,21 @@ function patchFor(writes, revision) {
   return JSON.parse(JSON.stringify(patch))
 }
 
-export function planProposalRenewal(proposal, basis, current) {
+// Merge a single changed span from each side when their ranges are disjoint.
+// Ambiguous text edits stay explicit alternatives; never guess semantic intent.
+function mergeText(base, proposed, live) {
+  const span=(before,after)=>{
+    let start=0,end=before.length,tail=after.length
+    while(start<end&&start<tail&&before[start]===after[start])start++
+    while(end>start&&tail>start&&before[end-1]===after[tail-1]){end--;tail--}
+    return {start,end,text:after.slice(start,tail)}
+  }
+  const a=span(base,proposed),b=span(base,live)
+  if(a.end<=b.start && a.start!==b.start)return base.slice(0,a.start)+a.text+base.slice(a.end,b.start)+b.text+base.slice(b.end)
+  if(b.end<=a.start && a.start!==b.start)return base.slice(0,b.start)+b.text+base.slice(b.end,a.start)+a.text+base.slice(a.end)
+}
+
+export function planProposalRenewal(proposal, basis, current, { humanReview = false } = {}) {
   const basisRevision = proposal?.basedOnRevision, currentRevision = current.revision
   const state = { basisRevision, currentRevision }
   if (!canRenewProposal(proposal)) return { ...state, status: 'unavailable', reason: 'unsupported-proposal' }
@@ -209,18 +272,30 @@ export function planProposalRenewal(proposal, basis, current) {
   let proposed
   try { proposed = applyProjectPatch(basis, proposal.patch, { judgmentActor: proposal.actor }) }
   catch (error) { if (error instanceof InputError) return unreplayable; throw error }
-  const expectedChanges = new Map(proposal.changes.filter(change => collections.includes(change.collection)).map(change => [keyOf(change), change]))
-  const replayedChanges = describeChanges(graph(basis), graph(proposed)).map(change => [keyOf(change), JSON.parse(JSON.stringify(change))])
-  if (!equal(expectedChanges, new Map(replayedChanges))) return unreplayable
+  if (!recordedGraphMatches(proposal.changes, describeChanges(graph(basis), graph(proposed)))) return unreplayable
 
   const prior = indexed(basis), intended = indexed(proposed), latest = indexed(current)
-  const { target, writes, conflicts } = compare(prior, intended, latest)
+  const { target, writes, conflicts, alternatives } = compare(prior, intended, latest, proposal, humanReview)
   if (conflicts.length) return { ...state, status: 'conflict', conflicts }
-  if (!writes.length) return { ...state, status: 'redundant' }
+  const outline={}
+  if(proposal.patch.outline) for(const field of ['title','text']) {
+    const before=basis.outline?.[field]??'',after=proposed.outline?.[field]??'',live=current.outline?.[field]??''
+    if(before===after||after===live)continue
+    if(before===live){outline[field]=after;continue}
+    const merged=field==='text'?mergeText(before,after,live):undefined
+    if(merged!==undefined){outline[field]=merged;continue}
+    const item=issue('outline',current.id,'changed-field',[field],{title:current.outline?.title})
+    if(!humanReview)return {...state,status:'conflict',conflicts:[item]}
+    alternatives.push(item);outline[field]=after
+  }
+  if (!writes.length && !Object.keys(outline).length) return { ...state, status: 'redundant' }
   const dependencies = anchorIssues(intended, target, writes)
-  if (dependencies.length) return { ...state, status: 'conflict', conflicts: dependencies }
+  const blocking=dependencies.filter(item=>!humanReview||item.reason!=='dependency-changed')
+  if (blocking.length) return { ...state, status: 'conflict', conflicts: blocking }
+  if(humanReview)alternatives.push(...dependencies)
 
   const patch = patchFor(writes, currentRevision)
+  if(Object.keys(outline).length)patch.outline=outline
   let next
   try { next = applyProjectPatch(current, patch, { judgmentActor: proposal.actor }) }
   catch (error) {
@@ -232,5 +307,6 @@ export function planProposalRenewal(proposal, basis, current) {
   const collateral = describeChanges(expected, graph(next))
   if (collateral.length) return { ...state, status: 'conflict', conflicts: collateral.map(({ collection, id, fields }) =>
     issue(collection, id, 'unreviewed-cascade', fields, target[collection].get(id))) }
-  return { ...state, status: 'ready', patch, changes: describeChanges(current, next) }
+  return { ...state, status: alternatives.length?'review':'ready', patch, changes: describeChanges(current, next),
+    ...(alternatives.length&&{alternatives}) }
 }

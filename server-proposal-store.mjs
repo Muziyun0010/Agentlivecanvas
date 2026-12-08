@@ -62,9 +62,9 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
     archive.run(projectId, proposal.id, proposal.reviewId, JSON.stringify(snapshot))
   }
   const readPending = (projectId, id) => decode(pending.get(projectId, id))
-  function settle(projectId, proposal, status, resolvedRevision, committedWorld) {
+  function settle(projectId, proposal, status, resolvedRevision, committedWorld, resolution) {
     const experimentEvidence = status === 'applied' && committedWorld && proposalExperimentEvidence(proposal, committedWorld)
-    const body = { ...proposalIdentity(proposal), resolvedRevision, ...(experimentEvidence && { experimentEvidence }) }
+    const body = { ...proposalIdentity(proposal), resolvedRevision, ...(resolution&&{resolution}), ...(experimentEvidence && { experimentEvidence }) }
     const changed = resolve.run(status, new Date().toISOString(), JSON.stringify(body), projectId, proposal.id,
       JSON.stringify(proposal)).changes === 1
     if (changed) archiveCandidate(projectId, proposal)
@@ -96,7 +96,7 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
             return changed
           })
         },
-        dismiss: proposal => transact(() => settle(projectId, proposal, 'dismissed', readProject(projectId).revision)),
+        dismiss: (proposal,resolution) => transact(() => settle(projectId, proposal, 'dismissed', readProject(projectId).revision,undefined,resolution)),
         receipt: (id, reviewId) => receipt(reviewId === undefined ? latest.get(projectId, id) : exact.get(projectId, id, reviewId)),
         receipts(offset, limit) {
           const read = () => {

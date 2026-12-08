@@ -6,9 +6,10 @@ export function proposalRelationEndpoints(change) {
 // Pending objects may not exist in the formal graph yet. Resolve their
 // locations from the proposal metadata, without turning them into real nodes.
 export function proposalScopes(proposal, world) {
+  const effective=proposal.remainingChanges??proposal.changes
   const nodes = new Map(world.nodes.map(node => [node.id,node]))
   const edges = new Map(world.relations.map(edge=>[edge.id,edge]))
-  const changes = new Map(proposal.changes.filter(c=>c.collection==='nodes').map(c=>[c.id,c]))
+  const changes = new Map(effective.filter(c=>c.collection==='nodes').map(c=>[c.id,c]))
   const scopes = new Set()
   function addScope(id) {
     const seen = new Set()
@@ -24,7 +25,7 @@ export function proposalScopes(proposal, world) {
     if(change && Object.hasOwn(change,'space')) addScope(change.space)
     else if(!node && change) addScope(null)
   }
-  for(const c of proposal.changes) {
+  for(const c of effective) {
     if(c.collection==='nodes'||c.collection==='positions') addNode(c.id)
     else if(c.collection==='groups') addScope(world.groups?.find(g=>g.id===c.id)?.scope??c.space)
   }
@@ -33,7 +34,7 @@ export function proposalScopes(proposal, world) {
   // distant endpoint of a cross-space reference. For a relation-only draft,
   // its endpoints are the natural locations.
   if(!scopes.size) {
-    for(const c of proposal.changes.filter(c=>c.collection==='relations')) {
+    for(const c of effective.filter(c=>c.collection==='relations')) {
       const edge=edges.get(c.id)
       for(const id of [...(proposal.relationEndpoints?.[c.id]??proposalRelationEndpoints(c)),...(edge?[edge.from,edge.to]:[])]) addNode(id)
     }

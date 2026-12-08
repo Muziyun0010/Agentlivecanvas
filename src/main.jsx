@@ -424,9 +424,9 @@ function App() {
     panelIntent.current += 1
     setPanel(current => current.open ? { ...current, open: false } : current)
   }
-  function showPanel(next, targetId, proposalFocus) {
+  function showPanel(next, targetId, proposalFocus, proposalReviewId) {
     panelIntent.current += 1
-    setPanel({ mode: next, open: true, targetId, proposalFocus })
+    setPanel({ mode: next, open: true, targetId, proposalFocus, proposalReviewId })
     if (matchMedia(compactWorkspace).matches) setNavOpen(false)
   }
   function choosePanel(next) {
@@ -625,7 +625,8 @@ function App() {
       <CanvasProvider store={store}>
         <Board key={view.viewId} {...{ view, childCounts, reusableCounts, attach, direction, openSpace, appearance, editNodePort, traverseHistory }} onNotice={setNotice} onInspect={inspect}
           onGroupToggle={toggleGroup} onInterrupt={follow ? stopFollow : undefined} onTransfer={moveObjects} onNewExperiment={startExperiment}
-          participants={livePeers}/>
+          participants={livePeers} {...{collaboration,session}}
+          onOpenProposal={(id, reviewId) => showPanel('collaboration', id, undefined, reviewId)}/>
         <SceneGlass inspection={panelOpen}/>
         <WorkspaceHeader {...{world,trail,status,openSpace,navToggle,
           navOpen,panelOpen,mode,choosePanel}} projectCount={livePeers.length} onTransfer={moveObjects}

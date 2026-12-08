@@ -1,0 +1,343 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { nodeAABB } from '@canvas-harness/core'
+import { useCamera } from '@canvas-harness/react'
+import { workspaceRequest } from './Collaboration.jsx'
+import { Glyph } from './Glyph.jsx'
+import { uiText } from './i18n.mjs'
+import { defaultPlacement } from './project.mjs'
+import { projectUrl } from './session.mjs'
+import { useTransientDismiss } from './transient-ui.mjs'
+import './canvas-candidates.css'
+
+const keyOf = ({ id, reviewId }) => id + ':' + reviewId
+const anchor = ({ x, y }) => ({ '--world-x': x + 'px', '--world-y': y + 'px' })
+const path = (projectId, id, section = '') => projectUrl('/api/collaboration/proposals/' + encodeURIComponent(id) + section, projectId)
+const brief = text => text?.trim().slice(0, 96).toWellFormed()
+const readCandidate = (id, proposal, signal) =>
+  workspaceRequest(path(id, proposal.id, '/candidate?reviewId=' + encodeURIComponent(proposal.reviewId)), undefined, { signal })
+const button = (label, action, handler, disabled = false) =>
+  <button type="button" data-candidate-action={action} disabled={disabled} onClick={handler}>{label}</button>
+
+function withEdits(candidate, drafts) {
+  const patch = structuredClone(candidate.patch)
+  for (const [id, { text, position }] of Object.entries(drafts)) {
+    for (const [collection, fields] of [['nodes', text === undefined ? null : { text }], ['positions', position]]) {
+      if (!fields) continue
+      const rows = patch[collection] ??= []
+      const row = rows.find(row => row.id === id)
+      if (row) Object.assign(row, fields)
+      else rows.push({ id, ...fields })
+    }
+  }
+  return patch
+}
+
+function atBoundary(box, target) {
+  const mid = { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+  const dx = target.x - mid.x, dy = target.y - mid.y
+  if (!dx && !dy) return mid
+  const angle = box.angle ?? 0
+  const cos = Math.cos(angle), sin = Math.sin(angle)
+  const localX = dx * cos + dy * sin, localY = -dx * sin + dy * cos
+  const t = .5 / Math.max(Math.abs(localX) / box.w, Math.abs(localY) / box.h)
+  return { x: mid.x + dx * t, y: mid.y + dy * t }
+}
+
+function CandidateSurface({ panel, focus, ...props }) {
+  const camera = useCamera()
+  useLayoutEffect(() => {
+    const el = panel.current
+    const host = el?.parentElement
+    if (!host) return
+    const update = () => {
+      const screenX = x => (x - camera.x) * camera.z
+      const screenY = y => (y - camera.y) * camera.z
+      const right = screenX(focus.at.x), left = screenX(focus.anchorBox?.x ?? focus.at.x)
+      const top = screenY(focus.at.y)
+      const width = el.offsetWidth, height = el.offsetHeight
+      const gap = 12
+      const slide = (value, total, size) => Math.max(gap, Math.min(value, total - gap - size))
+      if (right + width + gap * 2 <= host.clientWidth && right >= 0) {
+        el.style.left = right + gap + 'px'
+        el.style.top = slide(top + 20, host.clientHeight, height) + 'px'
+      } else if (left - width - gap * 2 >= 0 && left <= host.clientWidth) {
+        el.style.left = left - width - gap + 'px'
+        el.style.top = slide(top + 20, host.clientHeight, height) + 'px'
+      } else {
+        const bottom = screenY(focus.anchorBox ? focus.anchorBox.y + focus.anchorBox.h : focus.at.y)
+        const below = host.clientHeight - bottom >= height + gap * 2 || top < height + gap * 2
+        el.style.left = slide(left, host.clientWidth, width) + 'px'
+        el.style.top = slide(below ? bottom + gap : top - height - gap, host.clientHeight, height) + 'px'
+      }
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el); observer.observe(host)
+    return () => observer.disconnect()
+  }, [camera, focus, panel])
+  return <section ref={panel} {...props}/>
+}
+
+// Projected rows are never entered into the Canvas Store: no selection history,
+// dragging writes, Worker basis, or accidental commit through normal save.
+function rowsForScope(view, detail, graph, proposal, drafts) {
+  const live = graph.live
+  const beforeNodes = new Map(detail?.before?.nodes.map(node => [node.id, node]))
+  const afterNodes = new Map(detail?.after?.nodes.map(node => [node.id, node]))
+  const beforePlaces = new Map(detail?.before?.positions.map(position => [position.id, position]))
+  const afterPlaces = new Map(detail?.after?.positions.map(position => [position.id, position]))
+  const object = id => afterNodes.get(id) ?? beforeNodes.get(id) ?? graph.nodes.get(id)
+  const placement = id => {
+    const base = afterPlaces.get(id) ?? beforePlaces.get(id) ?? live.get(id)
+    return base && { ...base, ...drafts?.[id]?.position }
+  }
+  const subjects = new Map()
+  const rows = [...proposal.changes].sort((a, b) => Number(b.collection === 'nodes') - Number(a.collection === 'nodes'))
+  for (const change of rows) {
+    const { id, collection, operation } = change
+    if (collection === 'relations') {
+      const edge = detail?.after?.relations.find(row => row.id === id) ?? detail?.before?.relations.find(row => row.id === id) ?? graph.edges.get(id)
+      if (!edge) continue
+      const from = placement(edge.from), to = placement(edge.to)
+      if (!from || !to || object(edge.from)?.parentId !== view.scope || object(edge.to)?.parentId !== view.scope) continue
+      const center = place => ({ x: place.x + place.w / 2, y: place.y + place.h / 2 })
+      const a = atBoundary(from, center(to)), b = atBoundary(to, center(from))
+      const clipped = (b.x - a.x) * (to.x + to.w / 2 - from.x - from.w / 2) +
+        (b.y - a.y) * (to.y + to.h / 2 - from.y - from.h / 2) <= 0
+      const points = clipped ? undefined : [a, b]
+      const mid = center(from), other = center(to)
+      subjects.set(id, { id, collection, operation, text: edge.label, points,
+        at: points ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : { x: (mid.x + other.x) / 2, y: (mid.y + other.y) / 2 } })
+      continue
+    }
+    if (!['nodes', 'positions'].includes(collection) || subjects.has(id)) continue
+    const present = live.get(id)
+    const oldHere = (beforeNodes.get(id) ?? graph.nodes.get(id))?.parentId === view.scope
+    const newHere = (afterNodes.get(id) ?? graph.nodes.get(id))?.parentId === view.scope
+    if (!oldHere && !newHere || !present && graph.nodes.has(id) && !afterNodes.has(id)) continue
+    const oldPlace = beforePlaces.get(id) ?? present
+    const newPlace = afterPlaces.get(id) ?? present ?? oldPlace
+    if (!oldPlace && !newPlace) continue
+    const prev = beforeNodes.get(id)
+    const next = afterNodes.get(id)
+    const leaving = !newHere || operation === 'remove'
+    const state = leaving ? 'remove' : !oldHere || operation === 'add' ? 'add' : 'update'
+    const place = { ...defaultPlacement, ...(leaving ? oldPlace ?? newPlace : newPlace), ...drafts?.[id]?.position }
+    const b = nodeAABB(present ?? place)
+    const content = (next ?? prev ?? graph.nodes.get(id))
+    const text = drafts?.[id]?.text ?? (content?.sourceId ? object(content.sourceId)?.text : content?.text) ?? change.title
+    subjects.set(id, { id, collection: 'nodes', operation: state, text,
+      at: { x: b.x + b.w, y: b.y }, anchorBox: b, place, oldPlace, canMove: !leaving && Boolean(next ?? present),
+      canText: !leaving && Boolean(content && !content.sourceId && !content.drawing && content.kind !== 'suggestion') })
+  }
+  for (const id of [...(proposal.managerOrigin?.anchorIds ?? []), ...(proposal.affectedViews ?? []).map(view => view.id)]) {
+    const p = live.get(id)
+    if (!p || subjects.has(id)) continue
+    const b = nodeAABB(p)
+    subjects.set(id, { id, collection: 'anchor', at: { x: b.x + b.w, y: b.y }, anchorBox: b, text: object(id)?.text })
+  }
+  return [...subjects.values()]
+}
+
+function CandidateMove({ move, position }) {
+  const start = useRef()
+  const camera = useCamera()
+  return <button type="button" className="candidate-drag" aria-label={uiText('移动候选位置')}
+    title={uiText('拖动候选；方向键微调')}
+    onPointerDown={event => {
+      if (event.button !== 0) return
+      event.stopPropagation()
+      event.currentTarget.setPointerCapture(event.pointerId)
+      start.current = { x: event.clientX, y: event.clientY, position, z: camera.z, id: event.pointerId }
+    }} onPointerMove={event => {
+      const p = start.current
+      if (p?.id === event.pointerId) move({ x: p.position.x + (event.clientX - p.x) / p.z, y: p.position.y + (event.clientY - p.y) / p.z })
+    }} onPointerUp={() => { start.current = undefined }}
+    onPointerCancel={() => { start.current = undefined }}
+    onLostPointerCapture={() => { start.current = undefined }}
+    onKeyDown={event => {
+      const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
+      if (!direction) return
+      event.preventDefault()
+      const step = event.shiftKey ? 10 : 1
+      move({ x: position.x + direction[0] * step, y: position.y + direction[1] * step })
+    }}><Glyph name="locate" size={16}/></button>
+}
+
+export function CanvasCandidates({ view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes, suspended }) {
+  const { scope, world } = view
+  const [open, setOpen] = useState(null)
+  const [drafts, setDrafts] = useState({})
+  const [details, setDetails] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const panel = useRef(null)
+  const proposals = collaboration?.proposals ?? []
+  const graph = useMemo(() => ({
+    nodes: new Map(world.nodes.map(node => [node.id, node])),
+    edges: new Map(world.relations.map(edge => [edge.id, edge])),
+    live: new Map(liveNodes.map(node => [node.id, node])),
+  }), [world.nodes, world.relations, liveNodes])
+  const belongs = id => graph.live.has(id)
+  const relevant = proposals.filter(proposal => proposal.reviewId && (proposal.managerOrigin?.anchorIds.some(belongs) ||
+    proposal.affectedViews?.some(view => belongs(view.id)) ||
+    proposal.changes.some(({ id, collection, operation, space }) =>
+      ['nodes', 'positions'].includes(collection) && (belongs(id) || collection === 'nodes' && (space ?? null) === scope && operation !== 'remove') ||
+      collection === 'relations' && (graph.edges.has(id) && (belongs(graph.edges.get(id).from) && belongs(graph.edges.get(id).to)) ||
+        proposal.relationEndpoints?.[id]?.some(belongs)))))
+  const first = relevant.slice(0, 8)
+  const requested = [...new Map([...first, ...(open ? [open] : [])].map(row => [keyOf(row), row])).values()]
+  const signature = requested.map(keyOf).join('|')
+  useEffect(() => {
+    const req = new AbortController()
+    // Metadata arrives over collaboration SSE, while geometry is read by
+    // exact review only. A failed preview never writes to the live canvas.
+    const loaded = details
+    setDetails(previous => Object.fromEntries(requested.map(row => keyOf(row)).filter(key => previous[key]).map(key => [key, previous[key]])))
+    for (const proposal of requested) {
+      const key = keyOf(proposal)
+      if (loaded[key]) continue
+      readCandidate(world.id, proposal, req.signal).then(detail => {
+        if (!req.signal.aborted) setDetails(previous => ({ ...previous, [key]: detail }))
+      }).catch(error => { if (!req.signal.aborted && proposal.id === open?.id) setError(error.message) })
+    }
+    return () => req.abort()
+  }, [world.id, signature])
+  const notice = open && proposals.find(row => row.id === open.id)
+  const exact = open && details[keyOf(open)]
+  const changedReview = notice && notice.reviewId !== open?.reviewId && notice.reviewId !== open?.previousKey
+  const stale = exact && exact.basisRevision !== world.revision
+  const dirty = Object.keys(drafts).length !== 0
+  const editable = Boolean(exact?.editable && !stale && !changedReview && !suspended && !busy)
+  const activeRows = open && rowsForScope(view, exact, graph, notice?.reviewId === open.reviewId ? notice : open, drafts)
+  const focus = activeRows?.find(row => row.id === open.subjectId) ?? activeRows?.[0]
+  const changeCount = new Set(open?.changes.map(({ collection, id }) => (collection === 'positions' ? 'nodes' : collection) + ':' + id)).size
+  const exactId = exact?.id
+  useEffect(() => {
+    if (exactId) panel.current?.focus({ preventScroll: true })
+  }, [exactId])
+  const close = () => { setOpen(null); setError(''); setDrafts({}) }
+  useTransientDismiss(Boolean(open), target => panel.current?.contains(target) || target.closest?.('[data-candidate-control]'),
+    () => { if (!busy && !dirty) close() }, { windowBlur: false })
+  function inspect(proposal, subjectId) {
+    setError('')
+    setOpen({ ...proposal, subjectId })
+    setDrafts({})
+  }
+  const draft = (id, fields) => setDrafts(previous => ({ ...previous, [id]: { ...previous[id], ...fields } }))
+  async function run(action) {
+    if (!exact || busy || changedReview || suspended) return
+    setBusy(true); setError('')
+    try {
+      if (action !== 'dismiss' && (session.hasUnsaved() || view.canvasPending)) {
+        throw new Error(uiText('请先保存当前画布。'))
+      }
+      const base = path(world.id, open.id)
+      const token = { basisRevision: exact.basisRevision, reviewId: exact.reviewId }
+      if (action === 'save' || action === 'renew') {
+        const detail = action === 'save'
+          ? await workspaceRequest(path(world.id, open.id, '/candidate'), { ...token, patch: withEdits(exact, drafts) })
+          : await (async () => {
+            const plan = await workspaceRequest(path(world.id, open.id, '/renewal'))
+            if (plan.reviewId !== exact.reviewId || plan.status !== 'ready') throw new Error(uiText('原依据有重叠变化，请切换到提案详情核对。'))
+            const updated = await workspaceRequest(path(world.id, open.id, '/renewal'), { ...token, revision: plan.currentRevision })
+            return readCandidate(world.id, updated)
+          })()
+        setDetails(previous => ({ ...previous, [keyOf(detail)]: detail }))
+        setOpen({ ...open, reviewId: detail.reviewId, previousKey: exact.reviewId })
+        setDrafts({})
+        await Promise.allSettled([session.sync(), collaboration.refresh()])
+      } else {
+        await workspaceRequest(base, { ...token, action })
+        close()
+        onNotice(action === 'apply' ? uiText('已采纳整组修改。') : uiText('已拒绝整组修改。'))
+        await Promise.allSettled([session.sync(), collaboration.refresh()])
+      }
+    } catch (error) {
+      setError(error.message)
+      if (error.status === 404 || error.status === 409) await Promise.allSettled([session.sync(), collaboration.refresh()])
+    } finally { setBusy(false) }
+  }
+  if (!first.length && !open) return null
+  const candidates = [...first]
+  const markerSlots = new Map()
+  if (open && !candidates.some(row => row.id === open.id)) candidates.push(open)
+  return <div className="candidate-layer" data-suspended={suspended ? 'true' : undefined}>
+    {candidates.flatMap(proposal => {
+      const current = proposal.id === open?.id
+      const detail = current ? exact : details[keyOf(proposal)]
+      const rows = current ? activeRows : rowsForScope(view, detail, graph, proposal)
+      const primary = rows?.find(row => selected.includes(row.id)) ?? rows?.[0]
+      if (!primary) return []
+      return rows.map(row => {
+        const removed = row.operation === 'remove'
+        const moved = row.place && row.oldPlace && (row.place.x !== row.oldPlace.x || row.place.y !== row.oldPlace.y)
+        const ghost = row.place && (row.operation === 'add' || current && (moved || removed))
+        const actual = row.id === focus?.id
+        const mark = row === primary || current || row.operation === 'add'
+        const place = Math.round(row.at.x) + ':' + Math.round(row.at.y)
+        const slot = markerSlots.get(place) ?? 0
+        if (mark) markerSlots.set(place, slot + 1)
+        return <div key={proposal.id + ':' + row.id}>
+          {ghost && <div className="candidate-trace world-anchor" data-operation={row.operation} aria-hidden="true"
+            style={{ ...anchor(row.place), '--trace-w': row.place.w + 'px', '--trace-h': row.place.h + 'px', '--trace-angle': row.place.angle + 'rad' }}>
+            {brief(row.text)}
+          </div>}
+          {row.points && current && <div className="candidate-edge-line world-anchor" aria-hidden="true"
+            style={{ ...anchor(row.points[0]), '--edge-length': Math.hypot(row.points[1].x - row.points[0].x, row.points[1].y - row.points[0].y) + 'px',
+              '--edge-angle': Math.atan2(row.points[1].y - row.points[0].y, row.points[1].x - row.points[0].x) + 'rad' }}/>}
+          {mark && <button type="button" className="candidate-mark world-anchor" data-board-control data-candidate-control
+            data-proposal={proposal.id} data-subject={row.id} data-operation={row.operation}
+            aria-expanded={Boolean(current && actual)} style={{ ...anchor(row.at), '--mark-shift': slot * 20 + 'px' }} disabled={suspended || busy}
+            title={brief(row.text) ?? uiText('候选修改')} aria-label={uiText('就地审阅候选修改')} onClick={() => {
+              if (current && actual && !dirty) close()
+              else if (!dirty || current) {
+                if (current) setOpen(previous => ({ ...previous, subjectId: row.id }))
+                else inspect(proposal, row.id)
+              }
+            }}><span aria-hidden="true">{removed ? '−' : row.operation === 'add' ? '+' : '◇'}</span>
+            {!current && row === primary && <span className="candidate-mark-word">{uiText('候选')}</span>}
+          </button>}
+        </div>
+      })
+    })}
+    {open && focus && <CandidateSurface role="region" className="candidate-inline" {...{ panel, focus }} data-board-control data-candidate-control
+      aria-label={uiText('画布候选修改')} tabIndex={-1}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing && !busy) {
+          event.preventDefault(); event.stopPropagation()
+          const host = panel.current?.closest('[data-canvas-host]')
+          const mark = host && [...host.querySelectorAll('.candidate-mark')].find(node =>
+            node.dataset.proposal === open.id && node.dataset.subject === focus.id)
+          close()
+          const next = mark ?? host
+          next?.focus({ preventScroll: true })
+        }
+      }}>
+      <header>
+        <strong>{uiText('候选修改')}<small>{changeCount > 1 && uiText` · ${changeCount} 项`}</small></strong>
+        {editable && focus.canMove && <CandidateMove move={position => draft(focus.id, { position })} position={focus.place}/>}
+        <button type="button" aria-label={uiText('关闭候选预览')} onClick={close} disabled={busy}><Glyph name="close" size={16}/></button>
+      </header>
+      {exact && changedReview ? <p role="status">{uiText('这份候选已有新版本。')}</p> : null}
+      {exact && stale && !changedReview ? <p role="status">{uiText('项目依据已变化。先核对此修改，再采纳。')}</p> : null}
+      {!exact ? <p>{uiText('正在读取修改提案…')}</p> : editable && focus.canText
+        ? <textarea data-candidate-text rows={4} maxLength={20000} aria-label={uiText('候选内容')}
+          value={focus.text ?? ''} onChange={event => draft(focus.id, { text: event.target.value })}/>
+        : <p className="candidate-excerpt">{(focus.collection === 'anchor' ? open.managerOrigin?.reason || open.managementReview?.title : brief(focus.text)) || exact.subject || uiText('候选结构变更')}</p>}
+      {error && <p className="candidate-error" role="alert">{error}</p>}
+      <footer>
+        {changedReview && notice ? button(uiText('查看新版'), 'reload', () => inspect(notice, focus.id), busy) : <>
+          {(stale || !exact?.editable) && onOpenProposal && button(uiText('查看提案详情'), 'details', () => {
+            close()
+            onOpenProposal(open.id, exact?.reviewId ?? open.reviewId)
+          }, busy || dirty)}
+          {stale && exact?.editable && button(uiText('核对新依据'), 'renew', () => run('renew'), busy || dirty || suspended)}
+          {dirty && button(uiText('保存候选'), 'save', () => run('save'), !editable)}
+          {button(uiText('拒绝整组'), 'dismiss', () => run('dismiss'), busy || !exact || exact.status !== 'pending')}
+          {button(uiText('采纳整组'), 'apply', () => run('apply'), busy || dirty || stale || suspended || !exact || exact.status !== 'pending')}
+        </>}
+      </footer>
+    </CandidateSurface>}
+  </div>
+}

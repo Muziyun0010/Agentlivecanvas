@@ -29,6 +29,7 @@ import { Experiment } from './Experiment.jsx'
 import { loadExperimentDefinition } from './experiment-runtime.mjs'
 import { experimentEvidenceDraft, experimentNodeDraft, isExperimentFileName } from './experiment-workflow.mjs'
 import { groupSelection, layoutSelection, objectDragType, readObjectDrag, ungroupSelection } from './research-actions.mjs'
+import { CanvasCandidates } from './CanvasCandidates.jsx'
 import { useProjectAttention } from './project-attention.mjs'
 
 import './research-workspace.css'
@@ -493,7 +494,7 @@ function GroupMarkers({ view, liveNodes, onToggle }) {
   })
 }
 
-export function Board({ view, attach, childCounts, reusableCounts, onNotice, direction, openSpace, onInspect, onGroupToggle, onInterrupt, onTransfer, onNewExperiment, editNodePort, traverseHistory, appearance, participants = [] }) {
+export function Board({ view, attach, childCounts, reusableCounts, onNotice, direction, openSpace, onInspect, onGroupToggle, onInterrupt, onTransfer, onNewExperiment, editNodePort, traverseHistory, appearance, participants = [], collaboration, session, onOpenProposal }) {
   const { store, scope, needsFit, focusId, focusVersion } = view
   const { records } = useProjectAttention(view.world)
   useLayoutEffect(() => applyBoardAttention(store, records), [store, records])
@@ -968,7 +969,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
   }
 
   function keyDown(event) {
-    if (textTarget(event.target) || event.nativeEvent.isComposing) return
+    if (textTarget(event.target) || event.target.closest?.('[data-candidate-control]') || event.nativeEvent.isComposing) return
     if (bookmarkMenu && menuRef.current?.contains(event.target)) return
     const command = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
@@ -1112,6 +1113,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
           childCounts.has(node.id) ? [{ node, count: childCounts.get(node.id) }] : [])} />}
         {selected.length === 1 && <SelectionOverlay store={store} id={selected[0]} level={level} />}
         <GroupMarkers {...{view,liveNodes}} onToggle={onGroupToggle}/>
+        <CanvasCandidates {...{view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes}} suspended={hand || tool !== 'select' || interaction !== 'idle'}/>
         {participants.filter(peer => peer.scope === scope).flatMap(peer => {
           const active = new Set(peer.activity?.ids)
           return [...new Set([...active, ...peer.selection])].filter(id => store.getNode(id)).slice(0, 8).map(id => {

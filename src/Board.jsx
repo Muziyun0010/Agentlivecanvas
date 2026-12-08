@@ -819,7 +819,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
       point:screenToWorld({x,y},store.getCamera())})
   }
   function contextMenu(event) {
-    if(event.target.closest?.('.canvas-context-menu,textarea,input,select'))return
+    if(event.target.closest?.('.canvas-context-menu,textarea,input,select,[data-candidate-control]'))return
     if (['creating-ink', 'erasing-ink', 'creating-shape'].includes(store.getInteractionState().mode)) {
       event.preventDefault()
       return
@@ -1044,12 +1044,14 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     })
   }
   function guardCut(event) {
+    if (event.target.closest?.('[data-candidate-control]') && !textTarget(event.target)) { event.preventDefault(); event.stopPropagation(); return }
     if (textTarget(event.target) || !selected.some(id => childCounts.has(id) || reusableCounts.has(id))) return
     event.preventDefault()
     event.stopPropagation()
     onNotice(uiText('请先处理选中对象的子空间或复用位置。'))
   }
   function guardPaste(event) {
+    if (event.target.closest?.('[data-candidate-control]') && !textTarget(event.target)) { event.preventDefault(); event.stopPropagation(); return }
     const data = event.clipboardData
     if (!data || textTarget(event.target)) return
     const files = Array.from(data.files)
@@ -1113,7 +1115,8 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
           childCounts.has(node.id) ? [{ node, count: childCounts.get(node.id) }] : [])} />}
         {selected.length === 1 && <SelectionOverlay store={store} id={selected[0]} level={level} />}
         <GroupMarkers {...{view,liveNodes}} onToggle={onGroupToggle}/>
-        <CanvasCandidates {...{view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes}} suspended={hand || tool !== 'select' || interaction !== 'idle'}/>
+        <CanvasCandidates {...{view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes}}
+          renderSkin={(node, colors) => <NodeSkin {...{node, colors}}/>} suspended={hand || tool !== 'select' || interaction !== 'idle'}/>
         {participants.filter(peer => peer.scope === scope).flatMap(peer => {
           const active = new Set(peer.activity?.ids)
           return [...new Set([...active, ...peer.selection])].filter(id => store.getNode(id)).slice(0, 8).map(id => {

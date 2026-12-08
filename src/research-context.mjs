@@ -284,7 +284,7 @@ export function buildResearchContext(world, { scopeId = null, selectionIds = [],
     ? { ids: rootMembers.slice(0, selectionLimit), memberCount: rootMembers.length }
     : semanticScopeBasis(world.nodes)(scopeId) : null
   const anchors = scopeBasis?.ids ?? (selection.length ? selection : visible).slice(0, selectionLimit)
-  if (scopeBasis) scope.memberCount = scopeBasis.memberCount
+  if (scope && scopeBasis) scope.memberCount = scopeBasis.memberCount
   const bindingStatus = anchors.length ? sdkBindingStatusResolver(world.nodes) : undefined
   const linked = anchors.length ? nearby(world, index, objectId, anchors, bindingStatus) : { ids: [], relations: [] }
   const verificationReviews = new Map(world.verificationReviews?.map(row => [row.id, row]))

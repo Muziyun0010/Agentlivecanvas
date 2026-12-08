@@ -2,9 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { nodeAABB } from '@canvas-harness/core'
 import { useCamera } from '@canvas-harness/react'
 import { workspaceRequest } from './Collaboration.jsx'
+import { ResearchContent } from './ResearchContent.jsx'
 import { Glyph } from './Glyph.jsx'
 import { uiText } from './i18n.mjs'
 import { defaultPlacement } from './project.mjs'
+import { notePalette } from './editor-model.mjs'
+import { kinds, titleOf } from './ui-labels.mjs'
 import { projectUrl } from './session.mjs'
 import { useTransientDismiss } from './transient-ui.mjs'
 import './canvas-candidates.css'
@@ -20,8 +23,9 @@ const button = (label, action, handler, disabled = false) =>
 
 function withEdits(candidate, drafts) {
   const patch = structuredClone(candidate.patch)
-  for (const [id, { text, position }] of Object.entries(drafts)) {
-    for (const [collection, fields] of [['nodes', text === undefined ? null : { text }], ['positions', position]]) {
+  for (const [id, { text, position, label }] of Object.entries(drafts)) {
+    for (const [collection, fields] of [['nodes', text === undefined ? null : { text }], ['positions', position],
+      ['relations', label === undefined ? null : { label }]]) {
       if (!fields) continue
       const rows = patch[collection] ??= []
       const row = rows.find(row => row.id === id)
@@ -106,7 +110,7 @@ function rowsForScope(view, detail, graph, proposal, drafts) {
         (b.y - a.y) * (to.y + to.h / 2 - from.y - from.h / 2) <= 0
       const points = clipped ? undefined : [a, b]
       const mid = center(from), other = center(to)
-      subjects.set(id, { id, collection, operation, text: edge.label, points,
+      subjects.set(id, { id, collection, operation, text: drafts?.[id]?.label ?? edge.label, points, canLabel: operation !== 'remove' && Boolean(detail?.after?.relations.some(row => row.id === id)),
         at: points ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : { x: (mid.x + other.x) / 2, y: (mid.y + other.y) / 2 } })
       continue
     }
@@ -123,11 +127,12 @@ function rowsForScope(view, detail, graph, proposal, drafts) {
     const leaving = !newHere || operation === 'remove'
     const state = leaving ? 'remove' : !oldHere || operation === 'add' ? 'add' : 'update'
     const place = { ...defaultPlacement, ...(leaving ? oldPlace ?? newPlace : newPlace), ...drafts?.[id]?.position }
-    const b = nodeAABB(present ?? place)
     const content = (next ?? prev ?? graph.nodes.get(id))
-    const text = drafts?.[id]?.text ?? (content?.sourceId ? object(content.sourceId)?.text : content?.text) ?? change.title
+    const resolved = content?.sourceId ? object(content.sourceId) : content
+    const text = drafts?.[id]?.text ?? resolved?.text ?? change.title
+    const b = nodeAABB(leaving ? present ?? place : place)
     subjects.set(id, { id, collection: 'nodes', operation: state, text,
-      at: { x: b.x + b.w, y: b.y }, anchorBox: b, place, oldPlace, canMove: !leaving && Boolean(next ?? present),
+      at: { x: b.x + b.w, y: b.y }, anchorBox: b, place, oldPlace, content: resolved, canMove: !leaving && Boolean(next ?? present),
       canText: !leaving && Boolean(content && !content.sourceId && !content.drawing && content.kind !== 'suggestion') })
   }
   for (const id of [...(proposal.managerOrigin?.anchorIds ?? []), ...(proposal.affectedViews ?? []).map(view => view.id)]) {
@@ -139,43 +144,86 @@ function rowsForScope(view, detail, graph, proposal, drafts) {
   return [...subjects.values()]
 }
 
-function CandidateMove({ move, position }) {
+function CandidateCard({ row, renderSkin, active, stale, editable, editing, suspended, onSelect, onEdit, onText, onMove, onFinishEdit }) {
   const start = useRef()
   const camera = useCamera()
-  return <button type="button" className="candidate-drag" aria-label={uiText('移动候选位置')}
-    title={uiText('拖动候选；方向键微调')}
-    // Capture before Board's native viewport handler; candidate movement never
-    // starts a formal canvas gesture or enters its geometry transaction.
+  const input = useRef(null)
+  useEffect(() => { if (editing) input.current?.focus({ preventScroll: true }) }, [editing])
+  const { place, content = {}, text = '' } = row
+  const kind = content.kind ?? 'note', colors = notePalette(kind, content.color)
+  const node = { ...place, id: row.id, data: { kind, ports: content.ports } }
+  const interactive = row.operation !== 'remove' && !suspended && (active || row.operation === 'add')
+  const stop = event => event.stopPropagation()
+  return <div className="candidate-trace world-anchor" data-operation={row.operation} data-active={active}
+    data-stale={stale || undefined} data-interactive={interactive || undefined} data-editing={editing || undefined}
+    data-board-control data-candidate-control tabIndex={interactive ? 0 : undefined}
+    aria-label={titleOf({text})} title={editing ? undefined : uiText('双击编辑候选 · 拖动调整位置')}
+    style={{ ...anchor(place), '--trace-w': place.w + 'px', '--trace-h': place.h + 'px', '--trace-angle': place.angle + 'rad' }}
     onPointerDownCapture={event => {
-      if (event.button !== 0) return
-      event.stopPropagation()
+      if (!interactive || event.button !== 0 || event.target.closest('textarea')) return
+      stop(event)
+      if (!onSelect()) return
+      event.currentTarget.focus({preventScroll:true})
+      if (!editable || !row.canMove) return
       event.currentTarget.setPointerCapture(event.pointerId)
-      start.current = { x: event.clientX, y: event.clientY, position, z: camera.z, id: event.pointerId }
+      start.current = { x: event.clientX, y: event.clientY, position: place, z: camera.z, id: event.pointerId, moved: false }
     }} onPointerMoveCapture={event => {
       const p = start.current
       if (p?.id !== event.pointerId) return
-      event.stopPropagation()
-      move({ x: p.position.x + (event.clientX - p.x) / p.z, y: p.position.y + (event.clientY - p.y) / p.z })
+      stop(event)
+      if (!p.moved && Math.hypot(event.clientX-p.x,event.clientY-p.y)<4) return
+      p.moved = true
+      onMove({ x: p.position.x + (event.clientX - p.x) / p.z, y: p.position.y + (event.clientY - p.y) / p.z })
     }} onPointerUpCapture={event => {
       if (start.current?.id !== event.pointerId) return
-      event.stopPropagation()
+      stop(event)
       start.current = undefined
     }}
     onPointerCancelCapture={() => { start.current = undefined }}
     onLostPointerCapture={() => { start.current = undefined }}
-    onKeyDown={event => {
+    onDoubleClickCapture={event => {
+      if (event.target.closest('textarea')) return
+      stop(event)
+      if (interactive && editable && row.canText && onSelect()) onEdit()
+    }}
+    onContextMenuCapture={event => { if (!event.target.closest('textarea')) { event.preventDefault(); stop(event) } }}
+    onKeyDownCapture={event => {
+      stop(event)
+      if (event.target.closest('textarea')) {
+        if(event.key==='Escape'&&!event.nativeEvent.isComposing){event.preventDefault();onFinishEdit()}
+        return
+      }
+      if (event.target !== event.currentTarget) return
+      if (event.key === 'Enter' && interactive && editable && row.canText && onSelect()) {
+        event.preventDefault(); stop(event); onEdit(); return
+      }
       const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
-      if (!direction) return
-      event.preventDefault()
+      if (!direction || !interactive || !editable || !row.canMove || !onSelect()) return
+      event.preventDefault(); stop(event)
       const step = event.shiftKey ? 10 : 1
-      move({ x: position.x + direction[0] * step, y: position.y + direction[1] * step })
-    }}><Glyph name="locate" size={16}/></button>
+      onMove({ x: place.x + direction[0] * step, y: place.y + direction[1] * step })
+    }}>
+    <article className="research-note candidate-note" data-kind={kind} data-tone={colors.dark ? 'dark' : 'light'}
+      style={{'--node-surface':colors.bg,'--node-ink':colors.ink,'--node-muted':colors.muted,'--node-accent':colors.cardAccent,
+        '--title-lines':place.h>=150?2:1}}>
+      {renderSkin(node, colors)}
+      <div className="note-surface-content">
+        <header className="note-meta"><span className="note-type"><i className="kind-symbol"/>{kinds[kind] ?? kind}</span>
+          <small className="candidate-note-status">{uiText(row.operation==='remove'?'待移除':stale?'待复核':'候选')}</small></header>
+        {editing ? <textarea ref={input} data-candidate-text aria-label={uiText('候选内容')} maxLength={20000}
+          value={text} onChange={event=>onText(event.target.value)} onBlur={onFinishEdit}/>
+          : <><h2>{titleOf({text})}</h2><div className="note-description"><ResearchContent text={text.trim().split('\n').slice(1).join('\n')}
+            format={content.format ?? 'plain'} media={content.media ?? []} sources={content.sources} preview/></div></>}
+      </div>
+    </article>
+  </div>
 }
 
-export function CanvasCandidates({ view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes, suspended }) {
+export function CanvasCandidates({ view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes, suspended, renderSkin }) {
   const { scope, world } = view
   const [open, setOpen] = useState(null)
   const [drafts, setDrafts] = useState({})
+  const [editingSubject, setEditingSubject] = useState(null)
   const [details, setDetails] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -193,7 +241,7 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
       ['nodes', 'positions'].includes(collection) && (belongs(id) || collection === 'nodes' && (space ?? null) === scope && operation !== 'remove') ||
       collection === 'relations' && (graph.edges.has(id) && (belongs(graph.edges.get(id).from) && belongs(graph.edges.get(id).to)) ||
         proposal.relationEndpoints?.[id]?.some(belongs)))))
-  const first = relevant.slice(0, 8)
+  const first = [...relevant].sort((a,b)=>Number(a.stale)-Number(b.stale)).slice(0, 8)
   const requested = [...new Map([...first, ...(open ? [open] : [])].map(row => [keyOf(row), row])).values()]
   const signature = requested.map(keyOf).join('|')
   useEffect(() => {
@@ -220,17 +268,24 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
   const activeRows = open && rowsForScope(view, exact, graph, notice?.reviewId === open.reviewId ? notice : open, drafts)
   const focus = activeRows?.find(row => row.id === open.subjectId) ?? activeRows?.[0]
   const changeCount = new Set(open?.changes.map(({ collection, id }) => (collection === 'positions' ? 'nodes' : collection) + ':' + id)).size
-  const exactId = exact?.id
-  useEffect(() => {
-    if (exactId) panel.current?.focus({ preventScroll: true })
-  }, [exactId])
-  const close = () => { setOpen(null); setError(''); setDrafts({}) }
+  const close = () => { setOpen(null); setError(''); setDrafts({}); setEditingSubject(null) }
   useTransientDismiss(Boolean(open), target => panel.current?.contains(target) || target.closest?.('[data-candidate-control]'),
     () => { if (!busy && !dirty) close() }, { windowBlur: false })
   function inspect(proposal, subjectId) {
     setError('')
     setOpen({ ...proposal, subjectId })
     setDrafts({})
+    setEditingSubject(null)
+  }
+  function selectCandidate(proposal, subjectId) {
+    if (busy || suspended) return false
+    if (open?.id === proposal.id) {
+      if (open.subjectId !== subjectId) { setOpen(previous=>({...previous,subjectId}));setEditingSubject(null) }
+      return true
+    }
+    if (dirty) { onNotice(uiText('请先保存当前候选修改。')); return false }
+    inspect(proposal,subjectId)
+    return true
   }
   const draft = (id, fields) => setDrafts(previous => ({ ...previous, [id]: { ...previous[id], ...fields } }))
   async function run(action) {
@@ -241,9 +296,9 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
         throw new Error(uiText('请先保存当前画布。'))
       }
       const base = path(world.id, open.id)
-      const token = { basisRevision: exact.basisRevision, reviewId: exact.reviewId }
-      if (action === 'save' || action === 'renew') {
-        const detail = action === 'save'
+      let token = { basisRevision: exact.basisRevision, reviewId: exact.reviewId }
+      if (action === 'save' || action === 'renew' || action === 'apply' && dirty) {
+        const detail = action !== 'renew'
           ? await workspaceRequest(path(world.id, open.id, '/candidate'), { ...token, patch: withEdits(exact, drafts) })
           : await (async () => {
             const plan = await workspaceRequest(path(world.id, open.id, '/renewal'))
@@ -254,8 +309,11 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
         setDetails(previous => ({ ...previous, [keyOf(detail)]: detail }))
         setOpen({ ...open, reviewId: detail.reviewId, previousKey: exact.reviewId })
         setDrafts({})
-        await Promise.allSettled([session.sync(), collaboration.refresh()])
-      } else {
+        setEditingSubject(null)
+        token = {basisRevision:detail.basisRevision,reviewId:detail.reviewId}
+        if (action !== 'apply') await Promise.allSettled([session.sync(), collaboration.refresh()])
+      }
+      if (action === 'apply' || action === 'dismiss') {
         await workspaceRequest(base, { ...token, action })
         close()
         onNotice(action === 'apply' ? uiText('已采纳整组修改。') : uiText('已拒绝整组修改。'))
@@ -279,19 +337,21 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
       if (!primary) return []
       return rows.map(row => {
         const removed = row.operation === 'remove'
+        const staleRow = detail ? detail.basisRevision !== world.revision : proposal.stale
         const moved = row.place && row.oldPlace && (row.place.x !== row.oldPlace.x || row.place.y !== row.oldPlace.y)
-        const ghost = row.place && (row.operation === 'add' || current && (moved || removed))
+        const ghost = row.place && detail?.projectionStatus === 'ready' && (row.operation === 'add' || current || removed || moved)
         const actual = row.id === focus?.id
         const mark = row === primary || current || row.operation === 'add'
         const place = Math.round(row.at.x) + ':' + Math.round(row.at.y)
         const slot = markerSlots.get(place) ?? 0
         if (mark) markerSlots.set(place, slot + 1)
         return <div key={proposal.id + ':' + row.id}>
-          {ghost && <div className="candidate-trace world-anchor" data-operation={row.operation} aria-hidden="true"
-            style={{ ...anchor(row.place), '--trace-w': row.place.w + 'px', '--trace-h': row.place.h + 'px', '--trace-angle': row.place.angle + 'rad' }}>
-            {brief(row.text)}
-          </div>}
-          {row.points && current && <div className="candidate-edge-line world-anchor" aria-hidden="true"
+          {ghost && <CandidateCard {...{row,renderSkin,suspended}} active={Boolean(current)} stale={staleRow}
+            editable={Boolean(detail?.editable && !staleRow && !busy && !suspended && (!current || !changedReview))}
+            editing={Boolean(current && editable && editingSubject===row.id)} onSelect={()=>selectCandidate(proposal,row.id)}
+            onEdit={()=>setEditingSubject(row.id)} onFinishEdit={()=>setEditingSubject(null)}
+            onMove={position=>draft(row.id,{position})} onText={text=>draft(row.id,{text})}/>}
+          {row.points && (current || !staleRow) && <div className="candidate-edge-line world-anchor" aria-hidden="true"
             style={{ ...anchor(row.points[0]), '--edge-length': Math.hypot(row.points[1].x - row.points[0].x, row.points[1].y - row.points[0].y) + 'px',
               '--edge-angle': Math.atan2(row.points[1].y - row.points[0].y, row.points[1].x - row.points[0].x) + 'rad' }}/>}
           {mark && <button type="button" className="candidate-mark world-anchor" data-board-control data-candidate-control
@@ -304,7 +364,7 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
                 else inspect(proposal, row.id)
               }
             }}><span aria-hidden="true">{removed ? '−' : row.operation === 'add' ? '+' : '◇'}</span>
-            {!current && row === primary && <span className="candidate-mark-word">{uiText('候选')}</span>}
+            {!current && row === primary && <span className="candidate-mark-word">{uiText(staleRow?'待复核':'候选')}</span>}
           </button>}
         </div>
       })
@@ -324,14 +384,14 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
       }}>
       <header>
         <strong>{uiText('候选修改')}<small>{changeCount > 1 && uiText` · ${changeCount} 项`}</small></strong>
-        {editable && focus.canMove && <CandidateMove move={position => draft(focus.id, { position })} position={focus.place}/>}
-        <button type="button" aria-label={uiText('关闭候选预览')} onClick={close} disabled={busy}><Glyph name="close" size={16}/></button>
+        {editable && focus.canText && <button type="button" aria-label={uiText('候选内容')} onClick={()=>setEditingSubject(focus.id)}><Glyph name="edit" size={15}/></button>}
+        <button type="button" aria-label={uiText('关闭候选预览')} title={dirty?uiText('放弃未保存的候选修改'):undefined} onClick={close} disabled={busy}><Glyph name="close" size={16}/></button>
       </header>
       {exact && changedReview ? <p role="status">{uiText('这份候选已有新版本。')}</p> : null}
       {exact && stale && !changedReview ? <p role="status">{uiText('项目依据已变化。先核对此修改，再采纳。')}</p> : null}
-      {!exact ? <p>{uiText('正在读取修改提案…')}</p> : editable && focus.canText
-        ? <textarea data-candidate-text rows={4} maxLength={20000} aria-label={uiText('候选内容')}
-          value={focus.text ?? ''} onChange={event => draft(focus.id, { text: event.target.value })}/>
+      {!exact ? <p>{uiText('正在读取修改提案…')}</p> : editable && focus.canLabel
+        ? <textarea data-candidate-text rows={2} maxLength={500} aria-label={uiText('连接名称')}
+          value={focus.text ?? ''} onChange={event => draft(focus.id, { label: event.target.value })}/>
         : <p className="candidate-excerpt">{(focus.collection === 'anchor' ? open.managerOrigin?.reason || open.managementReview?.title : brief(focus.text)) || exact.subject || uiText('候选结构变更')}</p>}
       {error && <p className="candidate-error" role="alert">{error}</p>}
       <footer>
@@ -340,10 +400,10 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
             close()
             onOpenProposal(open.id, exact?.reviewId ?? open.reviewId)
           }, busy || dirty)}
-          {stale && exact?.editable && button(uiText('核对新依据'), 'renew', () => run('renew'), busy || dirty || suspended)}
+          {stale && exact?.patch && button(uiText('核对新依据'), 'renew', () => run('renew'), busy || dirty || suspended)}
           {dirty && button(uiText('保存候选'), 'save', () => run('save'), !editable)}
           {button(uiText('拒绝整组'), 'dismiss', () => run('dismiss'), busy || !exact || exact.status !== 'pending')}
-          {button(uiText('采纳整组'), 'apply', () => run('apply'), busy || dirty || stale || suspended || !exact || exact.status !== 'pending')}
+          {button(uiText('采纳整组'), 'apply', () => run('apply'), busy || stale || suspended || !exact || exact.status !== 'pending' || dirty && !editable)}
         </>}
       </footer>
     </CandidateSurface>}

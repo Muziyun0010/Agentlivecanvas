@@ -10,6 +10,7 @@ import { InputError, applyProjectPatch } from './src/project.mjs'
 import { CollaborationError, createCollaboration, isId } from './server-collaboration.mjs'
 import { createWorkbenchMcp } from './server-mcp.mjs'
 import { localMcpConnection } from './src/local-mcp.mjs'
+import { canvasContext, contextAddress } from './server-canvas-context.mjs'
 import { attachmentPage, readPlainAttachment } from './server-attachment-text.mjs'
 import { createWebAttachmentReader } from './server-web-attachment.mjs'
 import { createManagerGrants } from './server-manager-grants.mjs'
@@ -704,7 +705,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       const task = tasks.get(taskId)
       if (task?.status !== 'running' || task.leaseId !== leaseId) return []
       const status = taskBasisChange(task) ? '执行中 · 依据已变化' : '执行中'
-      return [{ id: participantId, actor: actor ?? 'codex', name: workers.get(task.workerId)?.name,
+      return [{ id: participantId, taskId, actor: actor ?? 'codex', name: workers.get(task.workerId)?.name,
         scope: task.scopeId, selection: task.contextIds, status: `${status} · ${task.title}`, execution, updatedAt: execution.updatedAt }]
     })
   }
@@ -1068,6 +1069,17 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
           const receipt = { branchId: id, branchRevision: candidate.revision, accepted }
           return json(res, 200, commitWorld(next, 'merge', undefined, () => readAt(id, candidate.revision), receipt))
         }
+      }
+      if (route === '/api/project/context') {
+        if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET')
+          return json(res, 405, { error: '画布上下文支持 GET。' })
+        }
+        const { readProject: read, collaboration, readContextAuthority } = openProject(projectId)
+        const world = read()
+        const address = contextAddress(world, url.searchParams)
+        return json(res, 200, canvasContext(world, { ...address, collaboration: collaboration.snapshot(world.revision, world),
+          authority: readContextAuthority?.() }))
       }
       const { readProject: read, preview, commit, collaboration } =
         route === '/api/project' || route.startsWith('/api/project/') ||

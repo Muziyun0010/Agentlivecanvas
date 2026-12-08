@@ -11,6 +11,7 @@ import { managementDecisionContent, managementSuggestionDecision } from './src/m
 import { repositoryIRFiles, repositoryIRIndex } from './src/repository-ir.mjs'
 import { repositoryDocumentation } from './src/repository-observation.mjs'
 import { sdkBindingStatuses } from './src/repository-sdk.mjs'
+import { canvasContext } from './server-canvas-context.mjs'
 import { CollaborationError, isId } from './server-collaboration.mjs'
 import { readExperimentRun, runProjectExperiment, validateExperimentRequest } from './server-experiments.mjs'
 import { experimentEventLimit } from './src/experiment.mjs'
@@ -571,7 +572,7 @@ function readDrawing(drawing, args) {
   return drawing
 }
 
-function projectRead(world, collaboration, args, searching = false, executionPool, executionRepositories, readHistorical) {
+function projectRead(world, collaboration, args, searching = false, executionPool, executionRepositories, readHistorical, readContextAuthority) {
   const { id, title, schemaVersion, revision, nodes, positions, relations, messages } = world
   const project = { id, title, schemaVersion, revision }
   const { mode = 'overview', scopeId = null, nodeId, threadId, participantId, messageId, proposalId, reviewId, selectionIds } = args
@@ -728,13 +729,14 @@ function projectRead(world, collaboration, args, searching = false, executionPoo
       const selectedRelations = space.relations.filter(relation => selectedIds.has(relation.id))
       const bounds = participant?.scope === scope ? viewportBounds(participant.camera, participant.viewport) : undefined
       const visible = bounds ? visibleScopeNodes(space, bounds) : []
-      const context = buildResearchContext(world, { scopeId: scope, selectionIds: selection, viewportIds: visible.map(node => node.id) })
+      const local = canvasContext(world, { scopeId: scope, selectionIds: selected, viewportIds: visible.map(node => node.id),
+        rootScope: explicitScope || Boolean(participant), collaboration: { proposals, participants }, authority: readContextAuthority?.() })
       return boundedContextResult({ project, participant, participants, proposals: page(proposals, args, mcpProposal),
         selection: page(selection, args, id => record(byId.get(id))),
         ...(unavailable?.length && { unavailableSelectionIds: page(unavailable, args) }),
         ...(selectedRelations.length && { selectedRelations: page(selectedRelations, args) }),
         ...(bounds && { viewport: { size: participant.viewport, bounds, objects: page(visible, args, node => record(node)) } }),
-        space: page(space.nodes, args, node => record(node)), context })
+        space: page(space.nodes, args, node => record(node)), ...local })
     }
     default: throw new InputError('未知读取模式。')
   }
@@ -826,7 +828,7 @@ export function createWorkbenchMcp({ openProject, hasProject, listProjects, read
     if (name === 'workbench_read' && args.mode === 'comparison') {
       return toolResult(branchComparison(readBranchComparison, projectId, args))
     }
-    const { readProject, commit, collaboration, executionRepositories } = openProject(projectId)
+    const { readProject, commit, collaboration, executionRepositories, readContextAuthority } = openProject(projectId)
     switch (name) {
       case 'workbench_read': {
         const world = readProject()
@@ -840,7 +842,7 @@ export function createWorkbenchMcp({ openProject, hasProject, listProjects, read
           return toolResult(projectRead(archived, collaboration, args))
         }
         return readResult(args.mode === 'management_history' ? managementHistory(world, args, readHistorical)
-          : projectRead(world, collaboration, args, false, executionPool, executionRepositories, readHistorical))
+          : projectRead(world, collaboration, args, false, executionPool, executionRepositories, readHistorical, readContextAuthority))
       }
       case 'workbench_search': return toolResult(projectRead(readProject(), collaboration, args, true))
       case 'workbench_presence': {

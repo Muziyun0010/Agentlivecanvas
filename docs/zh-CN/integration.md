@@ -66,3 +66,9 @@ npm run build:plugin
 普通画布提案可在对象原位调整：复制返回的完整 `patch`，修改候选位置、文字、属性或连线，再向同一地址 POST `{reviewId, basisRevision, patch}`。保留原来审阅的对象和操作类型；新增无关改动须另建提案。来源、实验运行记录、管理判断与 Worker 回写不在这里改。修改只会生成新的审阅版本，不会写入正式项目。按 `previousReviewId` 调用 `GET .../candidate?reviewId=...` 可逐版查看历史，结案后仍可凭标识读取。
 
 依据变化时先用既有的 `/renewal` 检查冲突。如修改重叠，读取最新对象后人工合并：用当前项目版本生成修改补丁，显式加上 `rebase: true` 再提交。核对后向提案本身 POST `{action: "apply" | "dismiss", reviewId, basisRevision}` 原子采纳或拒绝；旧页面不能处理已修改的审阅版本。
+
+## 按画布位置读取上下文
+
+`GET /api/project/context?projectId=…` 可通过 `nodeId` 读取单个对象，通过 `scopeId` 读取一个空间（省略为空间根部），或随 `scopeId` 加若干 `selectionId` 读取选区。选中连线时也读取两端对象。MCP 的 `workbench_read(mode: "context")` 保留原预览字段，同时返回相同的 `address`、`context` 和 `work`。
+
+`context` 复用正式对象、语义关系、引用和讨论；`work` 按关联返回候选提案、Manager 建议、Worker 任务/进度/结果、实验定义/记录及待复核状态。引用的是已有项目 ID，不另建画布对象。各列表带总数，最多返回六条；细节仍从对应对象或记录读取。显示的 Manager 授权摘要只作参考，每次执行仍由原权限机制校验。此接口不提供额外写入或审批权限。

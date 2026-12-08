@@ -268,7 +268,7 @@ function purposeContext(outline, index, now, verificationReviews) {
       references: fitRows(references, 2600, 8, row => ({ ...summarize(row), excerpt: clip(row.node?.text, 360) }), summarize) }) }
 }
 
-export function buildResearchContext(world, { scopeId = null, selectionIds = [], viewportIds = [], now = Date.now() } = {}) {
+export function buildResearchContext(world, { scopeId = null, selectionIds = [], viewportIds = [], rootScope = false, now = Date.now() } = {}) {
   const index = new Map(world.nodes.map(node => [node.id, node]))
   const objectId = id => {
     const node = index.get(id)
@@ -278,8 +278,11 @@ export function buildResearchContext(world, { scopeId = null, selectionIds = [],
   const visible = unique(viewportIds.map(objectId))
   const scopeObjectId = objectId(scopeId)
   const scope = scopeObjectId ? { id: scopeId, objectId: scopeObjectId, title: clip(titleOf(index.get(scopeObjectId)), 120) } : null
-  const focus = selection.length ? 'selection' : visible.length ? 'viewport' : scope ? 'scope' : 'project'
-  const scopeBasis = focus === 'scope' ? semanticScopeBasis(world.nodes)(scopeId) : null
+  const focus = selection.length ? 'selection' : visible.length ? 'viewport' : scope || rootScope ? 'scope' : 'project'
+  const rootMembers = focus === 'scope' && scopeId === null ? unique(world.nodes.filter(node => node.parentId === null).map(node => objectId(node.id))) : null
+  const scopeBasis = focus === 'scope' ? rootMembers
+    ? { ids: rootMembers.slice(0, selectionLimit), memberCount: rootMembers.length }
+    : semanticScopeBasis(world.nodes)(scopeId) : null
   const anchors = scopeBasis?.ids ?? (selection.length ? selection : visible).slice(0, selectionLimit)
   if (scopeBasis) scope.memberCount = scopeBasis.memberCount
   const bindingStatus = anchors.length ? sdkBindingStatusResolver(world.nodes) : undefined
@@ -293,7 +296,7 @@ export function buildResearchContext(world, { scopeId = null, selectionIds = [],
           count: documentation.count, linkedDocumentCount: documentation.linkedDocumentCount } }))
   const project = { id: world.id, title: clip(world.title, 160), revision: world.revision, schemaVersion: world.schemaVersion, purpose,
     ...(repositories.length && { repositories }) }
-  const local = { scope, focus, selectionIds: selection.slice(0, selectionLimit), selectionCount: selection.length,
+  const local = { scope, focus, ...(rootMembers && { memberCount: rootMembers.length }), selectionIds: selection.slice(0, selectionLimit), selectionCount: selection.length,
     artifacts: [], relations: [], threads: [], messages: [] }
   const packet = { project, local }
   const stateBudget = Math.max(0, Math.min(6200, researchContextLimit - JSON.stringify(packet).length - 5000))

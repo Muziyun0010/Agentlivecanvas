@@ -13,7 +13,7 @@ function replace(source, before, after) {
 }
 
 function patchCore(source) {
-  source = 'import { advanceFluid, bindFluidRenderer, presentFluid, visualEdgeGeometry, visualWorldPort, surfaceContains, paintWorkspaceField, prismEdgeState } from "../../../../src/node-fluid.mjs";\nimport { paintPrismEdge, inlineEdgeLabel, arcMetric } from "../../../../src/prism.mjs";\nimport { hitPenPath } from "../../../../src/pen-path.mjs";\n' + source
+  source = 'import { advanceFluid, bindFluidRenderer, presentFluid, visualEdgeGeometry, restingEdgeGeometry, surfaceContains, paintWorkspaceField, prismEdgeState } from "../../../../src/node-fluid.mjs";\nimport { paintPrismEdge, inlineEdgeLabel, arcMetric } from "../../../../src/prism.mjs";\nimport { hitPenPath } from "../../../../src/pen-path.mjs";\n' + source
   source = replace(source, 'const offset = Math.min(CONTROL_MAX, CONTROL_FRACTION * dist);',
     'const offset = Math.min(180, Math.max(18, dist * .38));')
   // Uniform parameter samples keep the fluid endpoint displacement and label
@@ -211,12 +211,12 @@ function patchCore(source) {
   }`)
   source = replace(source, 'const geom = store.getEdgeGeometry(id);\n      if (geom) {\n        drawEdgeEndpointHandles',
     'const geom = visualEdgeGeometry(store, store.getEdge(id), store.getEdgeGeometry(id));\n      if (geom) {\n        drawEdgeEndpointHandles')
-  // The ordinary edge hit tests use the same transient endpoints/route.
+  // The painted wire is elastic; hit tests remain on its resting route.
   const hitStart = source.indexOf('var hitTestEdge = (store, worldPoint, cameraZ,')
   const hitEnd = source.indexOf('var nearestSampleDistance =',hitStart)
   const hitSource = source.slice(hitStart,hitEnd)
   if (hitStart < 0 || hitEnd < 0 || hitSource.split('const geom = store.getEdgeGeometry(id);').length !== 4) throw Error('Canvas Harness hit test patch no longer matches')
-  source = source.slice(0,hitStart) + hitSource.replaceAll('const geom = store.getEdgeGeometry(id);','const geom = visualEdgeGeometry(store, store.getEdge(id), store.getEdgeGeometry(id));') + source.slice(hitEnd)
+  source = source.slice(0,hitStart) + hitSource.replaceAll('const geom = store.getEdgeGeometry(id);','const geom = restingEdgeGeometry(store, store.getEdge(id), store.getEdgeGeometry(id));') + source.slice(hitEnd)
   source = replace(source, 'const candidates = store.querySpatial({ point: worldPoint }).nodes;\n  let best = null;',
     `const slop = Math.max(24, 4 / cameraZ);
   const candidates = store.querySpatial({ rect: { x: worldPoint.x - slop, y: worldPoint.y - slop, w: 2 * slop, h: 2 * slop } }).nodes;

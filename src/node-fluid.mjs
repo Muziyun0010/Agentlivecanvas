@@ -118,6 +118,11 @@ export function visualWorldPort(store,node,point,oriented=false,portId){
   const anchor=visualLocalPort(store,node,point,oriented,portId), position=localToWorld(node,anchor)
   return oriented?{...position,angle:anchor.angle+(node.angle??0)}:position
 }
+// Hit targets use the committed, undeformed surface. Only the skin and
+// painted wire follow buoyancy, recoil and animated socket recesses.
+export function restingWorldPort(node,point){
+  return localToWorld(node,surfaceAnchor(node,point,null))
+}
 
 export function prismEdgeState(store,edge){
   const c=fluidFor(store),selection=store.getSelection()
@@ -246,6 +251,14 @@ export function advanceFluid(store,drafts=new Map(),now=performance.now()){
   return {changed,running}
 }
 
+function restingContour(node){
+  let contour=restingContours.get(node)
+  if(!contour){
+    contour=createNodeContour(node.w,node.h,portsOf(node))
+    restingContours.set(node,contour)
+  }
+  return contour
+}
 export function visualContour(store,node){
   const s=surfaceState(store,node), ports=visualPorts(store,node)
   const motion=fluidFor(store)?.portMotions.get(node.id)
@@ -257,12 +270,7 @@ export function visualContour(store,node){
       }
       return motion.contour
     }
-    let contour=restingContours.get(node)
-    if(!contour){
-      contour=createNodeContour(node.w,node.h,ports)
-      restingContours.set(node,contour)
-    }
-    return contour
+    return restingContour(node)
   }
   if(!s.contour||s.contourW!==node.w||s.contourH!==node.h||s.contourPorts!==ports){
     s.contour=createNodeContour(node.w,node.h,ports,s)
@@ -272,13 +280,13 @@ export function visualContour(store,node){
 }
 // The route is still calculated from the logical anchors. Only the painted
 // samples are bent by the endpoint displacements; exact socket joins survive.
-export function visualEdgeGeometry(store,edge,geom,getNode=id=>store.getNode(id)){
+function surfaceEdgeGeometry(edge,geom,getNode,anchor){
   if(!edge||!geom)return geom
   const delta=(end,point,portId)=>{
     if(!end?.nodeId||!end.localOffset)return {x:0,y:0}
     const n=getNode(end.nodeId)
     if(!n||n.type!=='research-note')return {x:0,y:0}
-    const p=visualWorldPort(store,n,end.localOffset,false,portId)
+    const p=anchor(n,end.localOffset,portId)
     return {x:p.x-point.x,y:p.y-point.y}
   }
   const a=delta(edge.source,geom.source,edge.data?.fromPort),b=delta(edge.target,geom.target,edge.data?.toPort)
@@ -290,8 +298,14 @@ export function visualEdgeGeometry(store,edge,geom,getNode=id=>store.getNode(id)
   })
   return {...geom,source:samples[0],target:samples.at(-1),samples,workbenchSurface:true}
 }
+export function visualEdgeGeometry(store,edge,geom,getNode=id=>store.getNode(id)){
+  return surfaceEdgeGeometry(edge,geom,getNode,(node,point,portId)=>visualWorldPort(store,node,point,false,portId))
+}
+export function restingEdgeGeometry(store,edge,geom){
+  return surfaceEdgeGeometry(edge,geom,id=>store.getNode(id),restingWorldPort)
+}
 export function surfaceContains(store,node,local){
-  const contour=visualContour(store,node)
+  const contour=restingContour(node)
   if(!contour)return null
   let inside=false
   const ps=contour.points
@@ -330,7 +344,7 @@ export function presentFluid(store){
     for(const port of portsOf(n)){
       const handle=el.querySelector('[data-port-id="'+CSS.escape(port.id)+'"]')
       if(!handle)continue
-      const p=visualLocalPort(store,n,localPort(n,port),false,port.id)
+      const p=surfaceAnchor(n,localPort(n,port),null)
       handle.style.left=p.x+'px';handle.style.top=p.y+'px'
     }
     if(contour)next.add(id)
@@ -339,7 +353,7 @@ export function presentFluid(store){
     const n=store.getNode(handle.dataset.portNode)
     const port=n&&portsOf(n).find(p=>p.id===handle.dataset.portId)
     if(!port)continue
-    const p=visualWorldPort(store,n,localPort(n,port),false,port.id)
+    const p=restingWorldPort(n,localPort(n,port))
     handle.style.setProperty('--world-x',p.x+'px')
     handle.style.setProperty('--world-y',p.y+'px')
   }
@@ -405,7 +419,7 @@ export function attachNodeFluid(viewport,store,motion=true){
     const candidates=store.querySpatial({rect:{x:world.x-spanX,y:world.y-spanY,w:2*spanX,h:2*spanY}}).edges
     let nearest=null,distance=slop
     for(const id of candidates){
-      const edge=store.getEdge(id),geom=visualEdgeGeometry(store,edge,store.getEdgeGeometry(id))
+      const edge=store.getEdge(id),geom=restingEdgeGeometry(store,edge,store.getEdgeGeometry(id))
       if(!geom||edge.hidden)continue
       const samples=geom.samples
       const b=inlineEdgeLabel(edge,arcMetric(samples),cam.z)?.box

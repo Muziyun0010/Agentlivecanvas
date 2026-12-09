@@ -15,7 +15,7 @@ import { isHexColor, localPort, notePalette, portsOf } from './editor-model.mjs'
 import { groupBounds } from './canvas-projection.mjs'
 import { clearEdgeLabel, detachSuggestionCopy, duplicateObjects, objectRemovalProblem, portEdges, removeObjects } from './editor-actions.mjs'
 import { requestPortRemoval } from './EditorControls.jsx'
-import { attachNodeFluid, visualContour, visualWorldPort, visualLocalPort } from './node-fluid.mjs'
+import { attachNodeFluid, visualContour, restingWorldPort, surfaceAnchor } from './node-fluid.mjs'
 import { usePanelPresence, useTransientDismiss } from './transient-ui.mjs'
 import { nodeBubbleFoil, nodeBubbleRipple, nodePrism } from './prism.mjs'
 import { Glyph, SymbolAction } from './Glyph.jsx'
@@ -417,7 +417,7 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
     </div>}
     </div>
     {ports.map(port => {
-      const p=visualLocalPort(store,node,localPort(node,port),false,port.id)
+      const p=surfaceAnchor(node,localPort(node,port),null)
       return <PortHandle key={port.id} port={port} nodeId={id} style={{left:p.x,top:p.y}}/>
     })}
   </article>
@@ -433,7 +433,7 @@ function SelectionOverlay({ store, id, level }) {
   if (!node || level !== 'structure') return null
   return portsOf(node).map(port => {
     const end = portEnd(node, port.direction === 'out',port.id)
-    const p=visualWorldPort(store,node,end.localOffset,false,port.id)
+    const p=restingWorldPort(node,end.localOffset)
     return <PortHandle key={port.id} port={port} nodeId={id} lod style={worldAnchor(p)}/>
   })
 }

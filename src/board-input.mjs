@@ -8,7 +8,7 @@ import { isHexColor, localPort, notePalette, portById, portIdFor, portsOf } from
 import { eraserBrush, inkErasureFragments, startInkErasure, sweepInkStroke } from './ink-erasure.mjs'
 import { createBrushStabilizer } from './brush-stabilizer.mjs'
 import { clampDrawingRadius, defaultDrawingRadii } from './drawing-radius.mjs'
-import { surfaceAnchor, visualWorldPort } from './node-fluid.mjs'
+import { surfaceAnchor, restingWorldPort } from './node-fluid.mjs'
 import { palette } from './theme.mjs'
 
 const inkColor = drawingColors().strokeColor
@@ -73,7 +73,7 @@ export function attachBoardInput(viewport, store, {
     for (const id of near.nodes) {
       const n = store.getNode(id)
       for (const port of portsOf(n).filter(p => p.direction === (outgoing ? 'out' : 'in'))) {
-        const p = visualWorldPort(store,n,portEnd(n, outgoing, port.id).localOffset,false,port.id)
+        const p = restingWorldPort(n,portEnd(n, outgoing, port.id).localOffset)
         const d = Math.hypot(world.x - p.x, world.y - p.y)
         if (d < distance) { closest = { node: n, port }; distance = d }
       }
@@ -84,7 +84,7 @@ export function attachBoardInput(viewport, store, {
     // Dropping on the card itself uses its nearest compatible port.
     distance = Infinity
     for (const port of portsOf(node).filter(p => p.direction === (outgoing ? 'out' : 'in'))) {
-      const p = visualWorldPort(store,node,portEnd(node, outgoing, port.id).localOffset,false,port.id)
+      const p = restingWorldPort(node,portEnd(node, outgoing, port.id).localOffset)
       const d = Math.hypot(world.x - p.x, world.y - p.y)
       if (d < distance) { closest = { node, port }; distance = d }
     }

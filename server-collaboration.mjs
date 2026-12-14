@@ -802,7 +802,7 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
       broadcast('collaboration')
       return proposalAt(renewed, currentRevision)
     },
-    resolve(id, action, basisRevision, reviewId) {
+    resolve(id, action, basisRevision, reviewId, canvas) {
       if (!['apply', 'dismiss'].includes(action)) throw new InputError('提案操作须为 apply 或 dismiss。')
       if (basisRevision !== undefined && (!Number.isSafeInteger(basisRevision) || basisRevision < 0)) {
         throw new InputError('请提供复核的提案依据版本。')
@@ -816,13 +816,14 @@ export function createCollaboration({ readProject, readHistorical, preview, comm
         throw new CollaborationError(409, '提案依据已更新，请重新审阅。', { basisRevision: proposal.basedOnRevision })
       }
       if (action === 'apply') {
-        const result = commit(proposal.patch, proposal.actor, proposal)
+        const canvasEntry = canvas && { ...canvas, action: 'edit', proposalId: proposal.id, reviewId: proposal.reviewId }
+        const result = commit(proposal.patch, proposal.actor, proposal, canvasEntry)
         broadcast('collaboration')
         return result
       }
       if (!storage.dismiss(proposal)) throw new CollaborationError(409, '提案已更新，请重新核对。')
       broadcast('collaboration')
-      return { id, status: 'dismissed' }
+      return { id, status: 'dismissed', reviewId: proposal.reviewId }
     },
   }
 }

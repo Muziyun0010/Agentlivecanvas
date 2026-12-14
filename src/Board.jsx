@@ -1,5 +1,5 @@
 import { uiText } from './i18n.mjs'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createDefaultTextareaEditor, hitTestAny, nodeAABB, nodeLocalToWorld, paste, readClipboardFromDataTransfer, screenToWorld } from '@canvas-harness/core'
 import { Canvas, useCamera, useEdges, useInteractionMode, useNode, useNodes, useSelection } from '@canvas-harness/react'
 import { accent, addBoardObject, addRelation, applyBoardAttention, canvasBackground, noteStyle, noteAttention,
@@ -15,7 +15,8 @@ import { isHexColor, localPort, notePalette, portsOf } from './editor-model.mjs'
 import { groupBounds } from './canvas-projection.mjs'
 import { clearEdgeLabel, detachSuggestionCopy, duplicateObjects, objectRemovalProblem, portEdges, removeObjects } from './editor-actions.mjs'
 import { requestPortRemoval } from './EditorControls.jsx'
-import { attachNodeFluid, visualContour, restingWorldPort, surfaceAnchor } from './node-fluid.mjs'
+import { attachNodeFluid, visualContour, restingWorldPort, surfaceAnchor, warpSpaceField } from './node-fluid.mjs'
+import { playSpacePortal } from './space-portal.mjs'
 import { usePanelPresence, useTransientDismiss } from './transient-ui.mjs'
 import { nodeBubbleFoil, nodeBubbleRipple, nodePrism } from './prism.mjs'
 import { Glyph, SymbolAction } from './Glyph.jsx'
@@ -30,6 +31,7 @@ import { loadExperimentDefinition } from './experiment-runtime.mjs'
 import { experimentEvidenceDraft, experimentNodeDraft, isExperimentFileName } from './experiment-workflow.mjs'
 import { groupSelection, layoutSelection, objectDragType, readObjectDrag, ungroupSelection } from './research-actions.mjs'
 import { CanvasCandidates } from './CanvasCandidates.jsx'
+import { childPendingProposals } from './proposal-targets.mjs'
 import { useProjectAttention } from './project-attention.mjs'
 
 import './research-workspace.css'
@@ -268,7 +270,7 @@ function NodeSkin({node,store,colors}){
   </svg>
 }
 
-export function NoteCard({ id, store, selected, childrenCount, open, tier, onMenu, onInspect, projectId }) {
+export function NoteCard({ id, store, selected, childrenCount, pendingCount = 0, open, tier, onMenu, onInspect, projectId }) {
   const node = useNode(id)
   const [properties, setProperties] = useState(false)
   const propertiesPresent = usePanelPresence(properties, 180)
@@ -312,7 +314,7 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
     // Worker results can resize the content while the scrollable body stays fixed.
     if (region.firstElementChild) observer.observe(region.firstElementChild)
     return () => observer.disconnect()
-  }, [node?.content, node?.data, node?.w, node?.h, tier, titleHeight, folded, experiment, childrenCount])
+  }, [node?.content, node?.data, node?.w, node?.h, tier, titleHeight, folded, experiment, childrenCount, pendingCount])
   if (!node) return null
   const text = node.content ?? ''
   const suggestion = node.data.kind === 'suggestion'
@@ -400,8 +402,8 @@ export function NoteCard({ id, store, selected, childrenCount, open, tier, onMen
         : <ResearchContent text={description} format={node.data.format ?? 'plain'} media={media} sources={node.data.sources} preview/>}
     </div>
     <div className="note-foot" ref={footer} data-outside={outsideFooter}>
-      {childrenCount>0 ? <button className="card-control space-action" data-populated="true"
-        onClick={() => open(id)}><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/></svg>{childrenCount}{uiText(" 个子节点 ")}<span aria-hidden="true">↗</span></button>
+      {(childrenCount>0 || pendingCount>0) ? <button className="card-control space-action" data-populated="true"
+        onClick={() => open(id)}><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/></svg>{childrenCount > 0 ? uiText`${childrenCount} 个子节点` : null}{pendingCount > 0 && <span className="note-space-pending">{childrenCount > 0 ? ' · ' : ''}{uiText`${pendingCount} 待审`}</span>}<span aria-hidden="true"> ↗</span></button>
         : node.data.sourceId ? <button className="card-control" title={uiText("查看原对象与复用位置")} onClick={()=>onInspect(id)}>{uiText("共享对象 ↗")}</button>
         : tags.length ? <div className="note-tags" title={tags.join(' · ')}>{tags.map(tag=><span key={tag}>#{tag}</span>)}</div>
         : <span className="note-port-count" title={uiText("入口与出口数量")}>{ports.length ? <><i aria-hidden="true"/>{ports.filter(p=>p.direction==='in').length}<span aria-hidden="true">/</span>{ports.filter(p=>p.direction==='out').length}</> : uiText('无端口')}</span>}
@@ -494,7 +496,7 @@ function GroupMarkers({ view, liveNodes, onToggle }) {
   })
 }
 
-export function Board({ view, attach, childCounts, reusableCounts, onNotice, direction, openSpace, onInspect, onGroupToggle, onInterrupt, onTransfer, onNewExperiment, editNodePort, traverseHistory, appearance, participants = [], collaboration, session, onOpenProposal, candidateNavigation, onNavigateCandidate, onNavigationHandled }) {
+export function Board({ view, attach, childCounts, reusableCounts, onNotice, direction, portal, openSpace, onInspect, onGroupToggle, onInterrupt, onTransfer, onNewExperiment, editNodePort, traverseHistory, appearance, participants = [], collaboration, session, onOpenProposal, candidateNavigation, onNavigateCandidate, onNavigationHandled }) {
   const { store, scope, needsFit, focusId, focusVersion } = view
   const { records } = useProjectAttention(view.world)
   useLayoutEffect(() => applyBoardAttention(store, records), [store, records])
@@ -694,6 +696,43 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
   }, [store,scope])
 
   useLayoutEffect(() => { if (needsFit) fit(focusId) }, [needsFit, fit, focusId, focusVersion])
+  useLayoutEffect(() => {
+    const host = viewport.current
+    if (!host || (arrival !== 'enter' && arrival !== 'exit')) return
+    const cam = store.getCamera()
+    const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight)
+    let ox = portal?.originX ?? 0.5, oy = portal?.originY ?? 0.5
+    let rect = arrival === 'enter' ? (portal?.rect ?? null) : null
+    if (arrival === 'exit' && portal?.fromScope) {
+      const originNode = store.getNode(portal.fromScope)
+      if (originNode) {
+        const sw = originNode.w * cam.z, sh = originNode.h * cam.z
+        const cx = (originNode.x - cam.x) * cam.z + sw / 2
+        const cy = (originNode.y - cam.y) * cam.z + sh / 2
+        ox = Math.min(0.94, Math.max(0.06, cx / w))
+        oy = Math.min(0.94, Math.max(0.06, cy / h))
+        const halfW = Math.max(24, sw / 2), halfH = Math.max(18, sh / 2)
+        const radius = Math.min(halfW, halfH, Math.max(4, 11 * cam.z))
+        rect = { cx, cy, halfW, halfH, radius }
+      }
+    }
+    host.style.setProperty('--portal-x', (ox * 100).toFixed(2) + '%')
+    host.style.setProperty('--portal-y', (oy * 100).toFixed(2) + '%')
+    warpSpaceField(store, {
+      cx: rect?.cx ?? w * ox,
+      cy: rect?.cy ?? h * oy,
+      direction: arrival,
+      duration: arrival === 'enter' ? 290 : 280,
+    })
+    if (portal?.portalHandled) return
+    return playSpacePortal(host.closest('.workspace') ?? host, {
+      direction: arrival,
+      originX: ox,
+      originY: oy,
+      rect,
+      duration: arrival === 'enter' ? 420 : 360,
+    })
+  }, [arrival, store])
 
   function center() {
     const { x, y, width, height } = visibleArea()
@@ -1102,6 +1141,7 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
     if (compatible) void paste(store, { ...clip, nodes })
     else onNotice(uiText('剪贴板里的画布对象不符合工作台的便签或连接格式。'))
   }
+  const childPendingCounts = useMemo(() => childPendingProposals(collaboration?.proposals, view.world, scope), [collaboration?.proposals, view.world, scope])
   return <main className="board" data-space-transition={arrival}>
     <div className="viewport" ref={viewport} data-hand={hand || pan} data-tier={tier} data-tool={tool} data-drawing={drawing ? tool : undefined}
       data-eyedropper={eyedropper ?? (temporaryEyedropper && canChooseColor ? 'temporary' : undefined)}
@@ -1127,13 +1167,13 @@ export function Board({ view, attach, childCounts, reusableCounts, onNotice, dir
           if (!hand && tool==='select' && !native.target.closest('button, input, textarea, details, [data-board-control]') && !hitTestAny(store, point, store.getCamera().z)) add(point)
         }}
         renderCustomNodeView={id => <NoteCard id={id} store={store} open={openSpace} projectId={view.world.id}
-          tier={tier} selected={selected.includes(id)} childrenCount={childCounts.get(id) ?? 0}
+          tier={tier} selected={selected.includes(id)} childrenCount={childCounts.get(id) ?? 0} pendingCount={childPendingCounts.get(id) ?? 0}
           onMenu={showMenu} onInspect={onInspect} />}>
         {level === 'structure' && <SpaceMarkers nodes={liveNodes.flatMap(node =>
           childCounts.has(node.id) ? [{ node, count: childCounts.get(node.id) }] : [])} />}
         {selected.length === 1 && <SelectionOverlay store={store} id={selected[0]} level={level} />}
         <GroupMarkers {...{view,liveNodes}} onToggle={onGroupToggle}/>
-        <CanvasCandidates {...{view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes}}
+        <CanvasCandidates {...{store, view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes}}
           {...{openSpace,candidateNavigation,onNavigateCandidate,onNavigationHandled}} onFocusCandidate={rows=>{
             const bounds=rows.map(row=>row.place??row.anchorBox).filter(Boolean)
             if(bounds.length)store.setCamera(fitCamera(bounds,visibleArea(),.18,1))

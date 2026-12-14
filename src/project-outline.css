@@ -1,37 +1,56 @@
 .project-outline-summary {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
   min-width: 0;
-  justify-self: start;
-  inline-size: fit-content;
-  max-inline-size: min(100%, 58ch);
-  padding: 3px 6px 3px 4px;
-  margin-inline-start: -4px;
+  max-inline-size: min(32ch, 34vw);
+  min-block-size: 28px;
+  padding: 2px 5px;
   border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--secondary);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
   text-align: start;
-  transition: background-color 160ms ease, color 160ms ease;
+  pointer-events: auto;
+  transition: color 160ms ease, text-shadow 160ms ease;
+}
+.project-outline-summary::before {
+  content: "";
+  width: 1px;
+  height: 11px;
+  background: var(--opt-hairline);
+  margin-inline-end: 2px;
+  flex: none;
 }
 .project-outline-summary:hover, .project-outline-summary[aria-expanded="true"] {
-  background: var(--opt-hover-wash);
+  background: transparent;
+  color: var(--scan-color);
 }
-.project-outline-summary .ui-symbol { flex: none; color: var(--glass-cyan); margin-block-start: 2px; }
-.project-outline-summary-text { min-width: 0; }
-.project-outline-summary-text strong, .project-outline-summary-text > span {
+.project-outline-summary .ui-symbol { flex: none; color: var(--glass-cyan); opacity: .78; }
+.project-outline-summary-text { min-width: 0; overflow: hidden; }
+.project-outline-summary-text strong {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.38;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
 }
-.project-outline-summary-text strong { color: var(--ink); font-size: 16px; font-weight: 650; }
-.project-outline-summary-text > span { color: var(--secondary); font-size: 11px; margin-block-start: 2px; }
 .project-outline-summary:is(:hover, :focus-visible, [aria-expanded="true"]) strong {
   color: var(--scan-color);
   text-shadow: 0 0 10px var(--opt-glow);
+}
+.project-outline-summary[aria-expanded="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 6px 1px;
+  height: 1.5px;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--opt-glow);
 }
 .project-outline-summary:focus-visible { outline: 1px solid var(--glass-cyan); outline-offset: 2px; }
 .project-outline-summary-text { text-shadow: 0 1px 4px var(--canvas); }

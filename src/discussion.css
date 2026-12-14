@@ -65,7 +65,7 @@
   white-space: nowrap;
 }
 .discussion-ref > svg { flex: 0 0 auto; }
-.conversation button.discussion-ref:hover { background: var(--selection); }
+.conversation button.discussion-ref:hover { background: transparent; color: var(--scan-color); text-shadow: 0 0 8px var(--opt-glow); }
 .conversation span.discussion-ref { color: var(--muted); }
 .discussion-message-body .research-link { position: relative; }
 .discussion-topics {
@@ -137,15 +137,17 @@
 .discussion-topic-item > span:first-child { overflow-wrap: anywhere; }
 .discussion-topic-item > span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
 .conversation .discussion-topic-item:hover {
-  color: var(--ink);
-  background: var(--opt-hover-wash);
+  color: var(--scan-color);
+  background: transparent;
+  text-shadow: 0 0 9px var(--opt-glow);
 }
 .conversation .discussion-topic-item:hover::before {
-  background: color-mix(in srgb, var(--opt-steel) 60%, transparent);
+  background: color-mix(in srgb, var(--opt-steel) 68%, transparent);
 }
 .conversation .discussion-topic-item[aria-current="true"] {
-  color: var(--ink);
-  background: var(--opt-active-wash);
+  color: var(--scan-color);
+  background: transparent;
+  text-shadow: 0 0 9px var(--opt-glow);
 }
 .conversation .discussion-topic-item[aria-current="true"]::before {
   inset-block: 4px;
@@ -373,10 +375,10 @@
   transition: background-color 140ms var(--ease-std), color 140ms var(--ease-std), transform 120ms var(--ease-spring);
 }
 .conversation .discussion-menu button:hover,
-.conversation .discussion-menu button:focus-visible { background: var(--opt-hover-wash); color: var(--scan-color); }
+.conversation .discussion-menu button:focus-visible { background: transparent; color: var(--scan-color); text-shadow: 0 0 8px var(--opt-glow); }
 .conversation .discussion-menu button.discussion-danger:hover,
 .conversation .discussion-menu button.discussion-danger:focus-visible {
-  background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error);
+  background: transparent; color: var(--error); text-shadow: 0 0 8px color-mix(in srgb, var(--error) 45%, transparent);
 }
 .conversation .discussion-menu button:active { transform: scale(.97); }
 .conversation:has(#messages[data-touch-controls]) .discussion-menu button { min-height: 34px; }

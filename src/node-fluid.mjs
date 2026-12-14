@@ -33,7 +33,7 @@ export function fluidFor(store){
   if(!store)return null
   let c=controllers.get(store)
   if(!c){c={states:new Map(),portMotions:new Map(),renderers:new Set(),presented:new Set(),hover:null,edgeHover:null,press:null,screen:null,viewport:null,
-    last:0,dirty:true,reduced:false,field:{x:0,y:0,tx:0,ty:0,amount:0,inside:false,ripples:[],pageX:0,pageY:0,time:0}};controllers.set(store,c)}
+    last:0,dirty:true,reduced:false,field:{x:0,y:0,tx:0,ty:0,amount:0,inside:false,ripples:[],warp:null,pageX:0,pageY:0,time:0}};controllers.set(store,c)}
   return c
 }
 function request(c){c.dirty=true;for(const fn of c.renderers)fn()}
@@ -64,7 +64,7 @@ function decelerate(s,n,dx,dy,immediate){
 function reset(c){
   c.states.clear();c.portMotions.clear();c.press=null;c.hover=null;c.edgeHover=null;c.screen=null;c.last=0
   if(c.viewport)delete c.viewport.dataset.edgeHover
-  c.field.amount=0;c.field.inside=false;c.field.ripples.length=0;c.field.pageX=c.field.pageY=0;request(c)
+  c.field.amount=0;c.field.inside=false;c.field.ripples.length=0;c.field.warp=null;c.field.pageX=c.field.pageY=0;request(c)
 }
 export function bindFluidRenderer(store,fn){
   const c=fluidFor(store);c.renderers.add(fn)
@@ -245,7 +245,11 @@ export function advanceFluid(store,drafts=new Map(),now=performance.now()){
   f.pageX+=(aimX-f.pageX)*pageDamp;f.pageY+=(aimY-f.pageY)*pageDamp
   for(const wave of f.ripples)wave.age+=dt
   f.ripples=f.ripples.filter(w=>w.age<(w.life??1.38))
-  if(Math.abs(f.amount-aim)>.005||len(f.tx-f.x,f.ty-f.y)>.2||Math.abs(aimX-f.pageX)+Math.abs(aimY-f.pageY)>.005||f.ripples.length){changed=true;running=true}
+  if (f.warp) {
+    f.warp.age += dt
+    if (f.warp.age >= f.warp.duration) f.warp = null
+  }
+  if(Math.abs(f.amount-aim)>.005||len(f.tx-f.x,f.ty-f.y)>.2||Math.abs(aimX-f.pageX)+Math.abs(aimY-f.pageY)>.005||f.ripples.length||f.warp){changed=true;running=true}
   else if(f.amount!==aim){f.amount=aim;changed=true}
   if(!running)c.last=0
   return {changed,running}
@@ -360,6 +364,41 @@ export function presentFluid(store){
   c.presented=next
 }
 
+export function pulseWorkspaceField(store, worldPoint, options = {}) {
+  const c = fluidFor(store)
+  if (!c || c.reduced || !worldPoint) return
+  const cam = store.getCamera()
+  const hw = options.hw ?? 12 / Math.max(.15, cam.z)
+  const hh = options.hh ?? 12 / Math.max(.15, cam.z)
+  const cr = options.cr ?? Math.min(hw, hh, 16 / Math.max(.15, cam.z))
+  c.field.ripples.push({
+    x: worldPoint.x,
+    y: worldPoint.y,
+    hw,
+    hh,
+    cr,
+    age: 0,
+    strength: options.strength ?? .95,
+    life: options.life ?? 1.15,
+    hue: options.hue ?? 'sw',
+  })
+  if (c.field.ripples.length > 5) c.field.ripples.shift()
+  request(c)
+}
+
+export function warpSpaceField(store, { cx, cy, direction = 'enter', duration = 420 } = {}) {
+  const c = fluidFor(store)
+  if (!c || c.reduced) return
+  c.field.warp = {
+    cx: Number.isFinite(cx) ? cx : (c.viewport?.clientWidth ?? 800) * 0.5,
+    cy: Number.isFinite(cy) ? cy : (c.viewport?.clientHeight ?? 600) * 0.5,
+    direction,
+    age: 0,
+    duration: Math.max(0.12, duration / 1000),
+  }
+  request(c)
+}
+
 // Project the shared discussion field into the canvas coordinates.
 export function paintWorkspaceField(ctx,store,view,zoom,region=view){
   const c=fluidFor(store),f=c.field,cam=store.getCamera()
@@ -374,11 +413,50 @@ export function paintWorkspaceField(ctx,store,view,zoom,region=view){
     return {x:(w.x-cam.x)*zoom,y:(w.y-cam.y)*zoom,hw,hh,
       cr:Math.min(hw,hh,(w.cr??4/zoom)*zoom),strength:w.strength,life:w.life??1.38,birth:now-w.age*1000,hue:w.hue??'sw'}
   })
+  const wState = f.warp
+  let warpVel = 0, warpDir = 1
+  if (wState) {
+    const p = clamp(wState.age / wState.duration, 0, 1)
+    if (wState.direction === 'depart-enter') { warpVel = Math.pow(p, 1.25) * 0.85; warpDir = 1 }
+    else if (wState.direction === 'enter') { warpVel = Math.pow(1 - p, 1.85) * 0.85; warpDir = 1 }
+    else if (wState.direction === 'depart-exit') { warpVel = Math.pow(p, 1.25) * 0.85; warpDir = -1 }
+    else if (wState.direction === 'exit') { warpVel = Math.pow(1 - p, 1.85) * 0.85; warpDir = -1 }
+  }
+  const warpMaxR = Math.max(1, Math.hypot(width, height) * 0.55)
   const minX=Math.floor((region.x-24/zoom)/gap)*gap,minY=Math.floor((region.y-24/zoom)/gap)*gap
   ctx.save()
   ctx.translate(cam.x,cam.y);ctx.scale(1/zoom,1/zoom)
   for(let y=minY;y<=region.y+region.h+gap;y+=gap)for(let x=minX;x<=region.x+region.w+gap;x+=gap){
     const gx=(x-cam.x)*zoom,gy=(y-cam.y)*zoom
+    if (warpVel > 0.015) {
+      const dx = gx - wState.cx, dy = gy - wState.cy
+      const dist = Math.hypot(dx, dy)
+      const rNorm = dist / warpMaxR
+      const streak = warpVel * Math.pow(rNorm, 1.1) * 145
+      if (streak > 2.2 && dist > 6) {
+        const ux = dx / dist, uy = dy / dist
+        const hx = gx + ux * streak * 0.55 * warpDir
+        const hy = gy + uy * streak * 0.55 * warpDir
+        const tx = hx - ux * streak * warpDir
+        const ty = hy - uy * streak * warpDir
+        const alpha = Math.min(0.72, 0.22 + warpVel * 0.44 * Math.min(1, rNorm * 1.5))
+        if (ctx.createLinearGradient) {
+          const grad = ctx.createLinearGradient(tx, ty, hx, hy)
+          grad.addColorStop(0, 'rgba(130, 212, 232, 0)')
+          grad.addColorStop(0.65, `rgba(130, 212, 232, ${(alpha * 0.65).toFixed(3)})`)
+          grad.addColorStop(1, `rgba(222, 244, 255, ${alpha.toFixed(3)})`)
+          ctx.strokeStyle = grad
+        } else {
+          ctx.strokeStyle = `rgba(180, 228, 248, ${alpha.toFixed(3)})`
+        }
+        ctx.lineWidth = 1.05 + warpVel * 1.15 * Math.min(1, rNorm * 1.4)
+        ctx.beginPath()
+        ctx.moveTo(tx, ty)
+        ctx.lineTo(hx, hy)
+        ctx.stroke()
+        continue
+      }
+    }
     const sample=sampleDotField(gx,gy,now,f.x,f.y,f.amount,ripples)
     const rx=(gx/Math.max(1,width)-.5)*2,ry=(gy/Math.max(1,height)-.45)*2
     const radialFade=Math.max(.46,1-(rx*rx*.28+ry*ry*.24))

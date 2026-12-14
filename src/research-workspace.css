@@ -44,7 +44,7 @@
     background-color var(--sw-dur-fast, 160ms) var(--sw-ease-out, var(--ease));
 }
 .canvas-group-title button:hover, .canvas-group-title button:focus-visible {
-  color: var(--ink); background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--scan-color); background: transparent; text-shadow: 0 0 8px var(--opt-glow);
 }
 .canvas-group-title button:disabled { opacity: .7; }
 
@@ -105,8 +105,8 @@
 }
 .inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:not(:checked):not(:disabled):hover {
   border-color: var(--opt-steel);
-  background: color-mix(in srgb, var(--opt-steel) 10%, rgba(6, 10, 18, .65));
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .28), 0 0 8px color-mix(in srgb, var(--opt-steel) 20%, transparent);
+  background: color-mix(in srgb, var(--canvas) 62%, transparent);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .28), 0 0 8px color-mix(in srgb, var(--opt-steel) 24%, transparent);
 }
 .inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:not(:checked):not(:disabled):hover::before {
   opacity: 1;
@@ -114,13 +114,13 @@
 }
 .inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:checked {
   border-color: var(--opt-steel);
-  background: var(--opt-active-wash);
-  box-shadow: inset 0 0 10px color-mix(in srgb, var(--opt-steel) 22%, transparent), 0 0 12px color-mix(in srgb, var(--opt-steel) 16%, transparent);
+  background: color-mix(in srgb, var(--canvas) 62%, transparent);
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--opt-steel) 22%, transparent), 0 0 12px color-mix(in srgb, var(--opt-steel) 18%, transparent);
 }
 .inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:checked:not(:disabled):hover {
   border-color: #d8f2ff;
-  background: color-mix(in srgb, var(--opt-steel) 22%, rgba(8, 16, 30, .75));
-  box-shadow: inset 0 0 12px color-mix(in srgb, var(--opt-steel) 32%, transparent), 0 0 15px color-mix(in srgb, var(--opt-steel) 28%, transparent);
+  background: color-mix(in srgb, var(--canvas) 62%, transparent);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--opt-steel) 32%, transparent), 0 0 15px color-mix(in srgb, var(--opt-steel) 30%, transparent);
 }
 .inspect-value-line:not(.management-local-worker-consent) input[type="checkbox"]:checked::before {
   opacity: 1;

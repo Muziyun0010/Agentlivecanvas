@@ -331,7 +331,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
     timer.unref()
     pendingReviews.set(id,{basis,deadline,execution,timer})
   }
-  function commit(id, patch, actor, proposal, persist, { mcpSession = false, managerAuthority } = {}) {
+  function commit(id, patch, actor, proposal, persist, { mcpSession = false, managerAuthority, canvas } = {}) {
     const { current, next } = preview(id, patch, managerAuthority ? 'agent' : proposal?.actor, actor === 'manager', Boolean(proposal?.workerResult), managerAuthority)
     let leaseChange
     const withinCommit = (patch.management || proposal || persist) && (() => {
@@ -341,7 +341,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       if (patch.management) leaseChange = updateWorkerLease(current, next, patch.management, mcpSession ? actor : undefined)
       persist?.()
     })
-    const saved = commitWorld(next, actor ?? patch.message?.sender ?? 'user', undefined, withinCommit)
+    const saved = commitWorld(next, actor ?? patch.message?.sender ?? 'user', canvas, withinCommit)
     if (leaseChange) watchExecutionPool()
     if (leaseChange?.participantId) rooms.get(id)?.retireWorker(leaseChange.participantId)
     return saved
@@ -628,8 +628,40 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
     const cursor = history.canvasCursor(projectId, revision, address)
     const target = cursor[direction]
     if (target === undefined) throw new InputError(direction === 'undo' ? '没有可撤销的画布改动。' : '没有可重做的画布改动。')
-    const previous = historical(current, target - 1)
-    const edited = historical(current, target)
+    if (target.kind === 'dismiss') {
+      if (direction === 'undo') {
+        const archived = proposalStore.version(projectId, target.proposalId, target.reviewId)
+        if (!archived) throw new CollaborationError(409, '找不到该提案的可恢复快照。')
+        transact(() => {
+          if (!proposalStore.reopen(projectId, target.proposalId, target.reviewId, 'dismissed', archived, 32)) {
+            throw new CollaborationError(409, '该提案记录状态已变化，无法撤销。')
+          }
+          history.recordProposalAction(projectId, {
+            ...address, atRevision: current.revision, action: 'undo',
+            proposalId: target.proposalId, reviewId: target.reviewId, targetSeq: target.seq,
+          })
+        })
+      } else {
+        const pending = proposalStore.readPending(projectId, target.proposalId)
+        if (!pending || pending.reviewId !== target.reviewId) {
+          throw new CollaborationError(409, '该待审提案已变化，无法重做关闭。')
+        }
+        transact(() => {
+          if (!proposalStore.settle(projectId, pending, 'dismissed', current.revision)) {
+            throw new CollaborationError(409, '该待审提案已变化，无法重做关闭。')
+          }
+          history.recordProposalAction(projectId, {
+            ...address, atRevision: current.revision, action: 'redo',
+            proposalId: target.proposalId, reviewId: target.reviewId, targetSeq: target.seq,
+          })
+        })
+      }
+      rooms.get(projectId)?.progressChanged()
+      return { world: current, history: canvasStatus(current, address) }
+    }
+    const targetRev = target.revision
+    const previous = historical(current, targetRev - 1)
+    const edited = historical(current, targetRev)
     let next
     try {
       next = direction === 'undo' ? applyCanvasHistory(current, edited, previous) : applyCanvasHistory(current, previous, edited)
@@ -639,7 +671,31 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
     }
     const priorNodes = new Map(current.nodes.map(node => [node.id, JSON.stringify(node.media)]))
     requireAssets(next.nodes.filter(node => JSON.stringify(node.media) !== priorNodes.get(node.id)))
-    const world = commitWorld(next, 'canvas-' + direction, { ...address, action: direction, target })
+    const meta = history.canvasEntry(projectId, targetRev)
+    let withinCommit
+    if (meta?.proposalId && meta?.reviewId) {
+      if (direction === 'undo') {
+        const archived = proposalStore.version(projectId, meta.proposalId, meta.reviewId)
+        if (archived) {
+          withinCommit = () => {
+            if (proposalStore.readPending(projectId, meta.proposalId)) return
+            const restored = current.revision === targetRev && archived.patch
+              ? { ...archived, basedOnRevision: current.revision + 1, patch: { ...archived.patch, revision: current.revision + 1 } }
+              : archived
+            proposalStore.reopen(projectId, meta.proposalId, meta.reviewId, 'applied', restored, 32)
+          }
+        }
+      } else {
+        withinCommit = () => {
+          const pending = proposalStore.readPending(projectId, meta.proposalId)
+          if (pending && pending.reviewId === meta.reviewId) {
+            proposalStore.settle(projectId, pending, 'applied', current.revision + 1, next)
+          }
+        }
+      }
+    }
+    const world = commitWorld(next, 'canvas-' + direction, { ...address, action: direction, target: targetRev }, withinCommit)
+    if (meta?.proposalId) rooms.get(projectId)?.progressChanged()
     return { world, history: canvasStatus(world, address) }
   }
   function exportProject(document) {
@@ -727,7 +783,7 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
       requireAssets(patch.nodes??[])
       return {current,next:applyProjectPatch(current,patch,{judgmentActor:actor})}
     }
-    const write = (patch, actor, proposal) => commit(id, patch, actor, proposal)
+    const write = (patch, actor, proposal, canvas) => commit(id, patch, actor, proposal, undefined, { canvas })
     if (!rooms.has(id)) rooms.set(id, createCollaboration({ readProject: read, readHistorical: revision => history.read(id, revision),
       preview: propose, commit: write,
       storage: proposalStore.project(id), liveWorkers: workerParticipants, runningWorkers: activeWorkers,
@@ -1265,8 +1321,16 @@ export function createWorkbench({ database = defaultDatabase, seed, reviewDelay 
         if (req.method === 'GET') return json(res, 200, collaboration.proposal(proposalId))
         if (collaboration.proposal(proposalId).managerOrigin &&
           !localWorkbenchAction(req.headers, origin)) throw new CollaborationError(403,'请由用户在画布上处理候选。')
-        const { action, basisRevision, reviewId } = await readJson(req)
-        return json(res, 200, collaboration.resolve(proposalId, action, basisRevision, reviewId))
+        const { action, basisRevision, reviewId, clientId, scope } = await readJson(req)
+        const address = clientId !== undefined ? canvasAddress({ clientId, scope: scope ?? null }, read()) : undefined
+        const outcome = collaboration.resolve(proposalId, action, basisRevision, reviewId, address)
+        if (action === 'dismiss' && address) {
+          history.recordProposalAction(projectId, {
+            ...address, atRevision: read().revision, action: 'dismiss',
+            proposalId, reviewId: outcome.reviewId,
+          })
+        }
+        return json(res, 200, outcome)
       }
       if (route === '/api/attachments/read-link') {
         if (req.method !== 'POST') {

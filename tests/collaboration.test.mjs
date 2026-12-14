@@ -1199,3 +1199,82 @@ test('assets use immutable local URLs and reject cross-origin access', async t =
   assert.equal(download.headers.get('content-disposition'), "attachment; filename*=UTF-8''%E9%99%84%E4%BB%B6.html")
   assert.equal(await download.text(), '<h1>附件</h1>')
 })
+
+test('proposals integrate with native canvas undo and redo for both dismiss and apply', async t => {
+  const { request, submit, world, tool } = await start(t)
+  const initial = await world()
+  const basePatch = await submit('/api/project', { revision: initial.revision, nodes: [
+    { id: 'undo-target', text: '初始内容' },
+  ] }, 'PATCH')
+  assert.equal(basePatch.status, 200)
+  const base = await basePatch.json()
+  const clientId = '11111111-1111-4111-8111-111111111111'
+  const historyUrl = `/api/project/history/canvas?clientId=${clientId}`
+
+  const proposed = await tool('workbench_propose', {
+    id: 'undo-demo-proposal',
+    actor: 'codex',
+    patch: { revision: base.revision, nodes: [{ id: 'undo-target', text: '提案修改后' }] },
+  })
+  assert.equal(proposed.isError, false)
+  const reviewId = proposed.structuredContent.reviewId
+
+  const dismissed = await submit('/api/collaboration/proposals/undo-demo-proposal', {
+    action: 'dismiss', basisRevision: base.revision, reviewId, clientId, scope: null,
+  })
+  assert.equal(dismissed.status, 200)
+  assert.equal((await request('/api/collaboration').then(r => r.json())).proposals.length, 0)
+  const afterDismissHist = await request(historyUrl).then(r => r.json())
+  assert.equal(afterDismissHist.canUndo, true)
+  assert.equal(afterDismissHist.canRedo, false)
+
+  const undoDismiss = await submit('/api/project/history/canvas', {
+    clientId, scope: null, revision: afterDismissHist.revision, direction: 'undo',
+  })
+  assert.equal(undoDismiss.status, 200)
+  const afterUndoDismiss = await undoDismiss.json()
+  assert.equal(afterUndoDismiss.history.canUndo, false)
+  assert.equal(afterUndoDismiss.history.canRedo, true)
+  assert.equal((await request('/api/collaboration').then(r => r.json())).proposals.length, 1)
+
+  const redoDismiss = await submit('/api/project/history/canvas', {
+    clientId, scope: null, revision: afterUndoDismiss.world.revision, direction: 'redo',
+  })
+  assert.equal(redoDismiss.status, 200)
+  assert.equal((await request('/api/collaboration').then(r => r.json())).proposals.length, 0)
+
+  const undoDismissAgain = await submit('/api/project/history/canvas', {
+    clientId, scope: null, revision: base.revision, direction: 'undo',
+  })
+  assert.equal(undoDismissAgain.status, 200)
+  assert.equal((await request('/api/collaboration').then(r => r.json())).proposals.length, 1)
+
+  const applied = await submit('/api/collaboration/proposals/undo-demo-proposal', {
+    action: 'apply', basisRevision: base.revision, reviewId, clientId, scope: null,
+  })
+  assert.equal(applied.status, 200)
+  const appliedWorld = await world()
+  assert.equal(appliedWorld.nodes.find(n => n.id === 'undo-target').text, '提案修改后')
+  assert.equal((await request('/api/collaboration').then(r => r.json())).proposals.length, 0)
+  const afterApplyHist = await request(historyUrl).then(r => r.json())
+  assert.equal(afterApplyHist.canUndo, true)
+
+  const undoApply = await submit('/api/project/history/canvas', {
+    clientId, scope: null, revision: appliedWorld.revision, direction: 'undo',
+  })
+  assert.equal(undoApply.status, 200)
+  const afterUndoApply = await undoApply.json()
+  assert.equal(afterUndoApply.world.nodes.find(n => n.id === 'undo-target').text, '初始内容')
+  assert.equal(afterUndoApply.history.canRedo, true)
+  const restoredCollab = await request('/api/collaboration').then(r => r.json())
+  assert.equal(restoredCollab.proposals.length, 1)
+  assert.equal(restoredCollab.proposals[0].stale, false)
+
+  const redoApply = await submit('/api/project/history/canvas', {
+    clientId, scope: null, revision: afterUndoApply.world.revision, direction: 'redo',
+  })
+  assert.equal(redoApply.status, 200)
+  const afterRedoApply = await redoApply.json()
+  assert.equal(afterRedoApply.world.nodes.find(n => n.id === 'undo-target').text, '提案修改后')
+  assert.equal((await request('/api/collaboration').then(r => r.json())).proposals.length, 0)
+})

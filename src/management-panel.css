@@ -49,19 +49,21 @@
   padding: 5px 10px;
   border: 1px solid rgba(255, 255, 255, .09);
   border-radius: 5px;
-  background: rgba(255, 255, 255, .02);
+  background: transparent;
   color: var(--secondary);
   font-size: 11.5px;
-  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+  transition: border-color 160ms ease, color 160ms ease, text-shadow 160ms ease, box-shadow 160ms ease;
 }
 .management-worker-form fieldset label:hover {
-  border-color: rgba(255, 255, 255, .2);
+  border-color: rgba(255, 255, 255, .24);
   color: var(--ink);
 }
 .management-worker-form fieldset label:has(input:checked) {
-  border-color: color-mix(in srgb, var(--accent) 46%, rgba(255, 255, 255, .12));
-  background: color-mix(in srgb, var(--accent) 11%, rgba(255, 255, 255, .02));
-  color: var(--ink);
+  border-color: color-mix(in srgb, var(--scan-color) 62%, transparent);
+  background: transparent;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--scan-color);
+  text-shadow: 0 0 8px var(--opt-glow);
 }
 .management-ratings { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 6px; }
 .management-resource { display: grid; margin-block: 7px; }
@@ -94,14 +96,15 @@
   padding: 7px 10px;
   border: 1px solid rgba(255, 255, 255, .08);
   border-radius: 5px;
-  background: rgba(255, 255, 255, .02);
+  background: transparent;
   color: var(--secondary);
-  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+  transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 .management-local-worker-form .management-local-worker-consent:has(input:checked) {
-  border-color: color-mix(in srgb, var(--accent) 46%, rgba(255, 255, 255, .12));
-  background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .02));
-  color: var(--ink);
+  border-color: color-mix(in srgb, var(--scan-color) 62%, transparent);
+  background: transparent;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--scan-color);
 }
 .management-execution-pool { padding-block: 7px 9px; border-block-end: 1px solid var(--prism-seam, var(--line)); }
 .management-execution-pool h4 { margin: 0 0 3px; color: var(--ink); font-size: 12px; }

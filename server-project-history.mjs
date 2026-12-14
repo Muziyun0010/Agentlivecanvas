@@ -83,9 +83,23 @@ export function createRevisionHistory(db) {
     WHERE canvas IS NOT NULL`)
   db.exec(`CREATE INDEX IF NOT EXISTS project_revision_branch_merge ON project_revision
     (project_id, json_extract(branch_merge, '$.branchId'), revision) WHERE branch_merge IS NOT NULL`)
+  db.exec(`CREATE TABLE IF NOT EXISTS canvas_proposal_action (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id TEXT NOT NULL,
+    client_id TEXT NOT NULL,
+    scope TEXT,
+    at_revision INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('dismiss', 'undo', 'redo')),
+    proposal_id TEXT NOT NULL,
+    review_id TEXT NOT NULL,
+    target_seq INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS canvas_proposal_action_cursor
+    ON canvas_proposal_action(project_id, client_id, scope, at_revision, seq);`)
   const insert = db.prepare(`INSERT OR IGNORE INTO project_revision
     (project_id, revision, created_at, actor, document, canvas, branch_merge) VALUES (?, ?, ?, ?, ?, ?, ?)`)
   const record = db.prepare('SELECT document FROM project_revision WHERE project_id = ? AND revision = ?')
+  const canvasMeta = db.prepare('SELECT canvas FROM project_revision WHERE project_id = ? AND revision = ?')
   const author = db.prepare('SELECT actor FROM project_revision WHERE project_id = ? AND revision = ?')
   const count = db.prepare('SELECT COUNT(*) AS total FROM project_revision WHERE project_id = ?')
   const list = db.prepare(`SELECT revision, created_at AS createdAt, actor FROM project_revision
@@ -93,6 +107,10 @@ export function createRevisionHistory(db) {
   const canvasRows = db.prepare(`SELECT revision, canvas FROM project_revision
     WHERE project_id = ? AND json_extract(canvas, '$.clientId') = ? AND json_extract(canvas, '$.scope') IS ?
       AND canvas IS NOT NULL AND revision <= ? ORDER BY revision`)
+  const insertProposalAction = db.prepare(`INSERT INTO canvas_proposal_action
+    (project_id, client_id, scope, at_revision, action, proposal_id, review_id, target_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+  const proposalActionRows = db.prepare(`SELECT seq, at_revision AS atRevision, action, proposal_id AS proposalId, review_id AS reviewId, target_seq AS targetSeq
+    FROM canvas_proposal_action WHERE project_id = ? AND client_id = ? AND scope IS ? AND at_revision <= ? ORDER BY at_revision, seq`)
   const branchMerges = db.prepare(`SELECT revision, branch_merge AS merge FROM project_revision
     WHERE project_id = ? AND json_extract(branch_merge, '$.branchId') = ?
       AND branch_merge IS NOT NULL AND revision <= ? ORDER BY revision`)
@@ -100,6 +118,13 @@ export function createRevisionHistory(db) {
     record(projectId, revision, document, actor, canvas, merge) {
       return insert.run(projectId, revision, new Date().toISOString(), actor, document,
         canvas ? JSON.stringify(canvas) : null, merge ? JSON.stringify(merge) : null).changes
+    },
+    canvasEntry(projectId, revision) {
+      const raw = canvasMeta.get(projectId, revision)?.canvas
+      return raw ? JSON.parse(raw) : null
+    },
+    recordProposalAction(projectId, { clientId, scope, atRevision, action, proposalId, reviewId, targetSeq = null }) {
+      return insertProposalAction.run(projectId, clientId, scope, atRevision, action, proposalId, reviewId, targetSeq).lastInsertRowid
     },
     read(projectId, revision) {
       if (!Number.isSafeInteger(revision) || revision < 0) throw new InputError('项目版本无效。')
@@ -119,12 +144,27 @@ export function createRevisionHistory(db) {
       }
     },
     canvasCursor(projectId, revision, { clientId, scope }) {
+      const events = [
+        ...canvasRows.all(projectId, clientId, scope, revision).map(row => ({
+          kind: 'revision', rev: row.revision, order: 0, seq: 0, data: JSON.parse(row.canvas),
+        })),
+        ...proposalActionRows.all(projectId, clientId, scope, revision).map(row => ({
+          kind: 'dismiss', rev: row.atRevision, order: 1, seq: row.seq, data: row,
+        })),
+      ].sort((a, b) => (a.rev - b.rev) || (a.order - b.order) || (a.seq - b.seq))
       const undo = [], redo = []
-      for (const row of canvasRows.iterate(projectId, clientId, scope, revision)) {
-        const { action, target } = JSON.parse(row.canvas)
-        if (action === 'edit') { undo.push(row.revision); redo.length = 0 }
-        else if (action === 'undo' && undo.at(-1) === target) redo.push(undo.pop())
-        else if (action === 'redo' && redo.at(-1) === target) undo.push(redo.pop())
+      for (const event of events) {
+        if (event.kind === 'revision') {
+          const { action, target } = event.data
+          if (action === 'edit') { undo.push({ kind: 'revision', revision: event.rev }); redo.length = 0 }
+          else if (action === 'undo' && undo.at(-1)?.kind === 'revision' && undo.at(-1).revision === target) redo.push(undo.pop())
+          else if (action === 'redo' && redo.at(-1)?.kind === 'revision' && redo.at(-1).revision === target) undo.push(redo.pop())
+        } else {
+          const { action, seq, proposalId, reviewId, targetSeq } = event.data
+          if (action === 'dismiss') { undo.push({ kind: 'dismiss', seq, proposalId, reviewId }); redo.length = 0 }
+          else if (action === 'undo' && undo.at(-1)?.kind === 'dismiss' && undo.at(-1).seq === targetSeq) redo.push(undo.pop())
+          else if (action === 'redo' && redo.at(-1)?.kind === 'dismiss' && redo.at(-1).seq === targetSeq) undo.push(redo.pop())
+        }
       }
       return { undo: undo.at(-1), redo: redo.at(-1) }
     },

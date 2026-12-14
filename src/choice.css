@@ -16,13 +16,15 @@
     color var(--sw-dur-fast, 180ms) var(--sw-ease-out, ease);
 }
 .choice-trigger:hover:enabled {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  background: transparent;
+  color: var(--scan-color);
   border-block-end-color: var(--glass-cyan, var(--scan-color));
 }
 .choice-trigger[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: transparent;
+  color: var(--scan-color);
   border-block-end-color: var(--scan-color);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--scan-color) 35%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--scan-color) 42%, transparent);
 }
 .choice-trigger:is(:hover:enabled,[aria-expanded="true"]) > svg { color: var(--scan-color); }
 .choice-trigger[aria-expanded="true"] > svg { transform: rotate(180deg); }
@@ -92,13 +94,16 @@
 }
 .choice-option[aria-selected="true"] {
   color: var(--scan-color); font-weight: 600;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: transparent;
+  text-shadow: 0 0 9px var(--opt-glow);
 }
-.choice-option[aria-selected="true"]::before { opacity: 1; transform: scaleY(1); }
+.choice-option[aria-selected="true"]::before { opacity: 1; transform: scaleY(1); box-shadow: 0 0 7px var(--opt-glow); }
 .choice-option:is([data-active="true"], :hover):not([aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  background: transparent;
   color: var(--scan-color);
+  text-shadow: 0 0 9px var(--opt-glow);
 }
+.choice-option:is([data-active="true"], :hover):not([aria-disabled="true"])::before { opacity: .72; transform: scaleY(.76); }
 .choice-option[aria-disabled="true"] { color: var(--muted); cursor: default; }
 .choice-group {
   margin-block-start: 4px; padding-block-start: 4px;

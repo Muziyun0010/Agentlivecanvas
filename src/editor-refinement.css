@@ -22,7 +22,7 @@
 .research-note .note-meta { gap: 8px; }
 .research-note .note-type { color: var(--node-muted); letter-spacing: .03em; }
 .research-note .card-control { color: var(--node-muted); }
-.research-note .card-control:hover { color: var(--node-ink); background: color-mix(in srgb,var(--node-ink) 8%,transparent); }
+.research-note .card-control:hover { color: var(--node-ink); background: transparent; }
 .kind-symbol { display: inline-block; flex: none; width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 2px; }
 [data-kind="question"] .kind-symbol { border-radius: 50%; }
 [data-kind="evidence"] .kind-symbol { border-radius: 0; border-left: 3px solid currentColor; }
@@ -61,7 +61,7 @@
   padding: 5px; border-radius: 7px; box-shadow: 0 6px 24px #00000018; color: var(--ink);
 }
 .canvas-context-menu button { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-radius: 3px; background: transparent; padding: 7px 8px; font-size: 12px; }
-.canvas-context-menu button:hover:enabled { background: var(--hover); }
+.canvas-context-menu button:hover:enabled { background: transparent; color: var(--scan-color); }
 .canvas-context-menu small { color: var(--muted); font: 10px var(--mono); white-space: nowrap; }
 .menu-caption { padding: 5px 8px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .menu-divider { height: 1px; background: var(--line); margin: 3px 4px; }

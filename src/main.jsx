@@ -27,6 +27,8 @@ import { objectDragType, readObjectDrag, transferObjects } from './research-acti
 import { WorkspacePane } from './WorkspacePane.jsx'
 import { useProjectFolders } from './project-folders.mjs'
 import { uiText, uiLocale, readLanguagePreference, resolveLanguage, writeLanguagePreference } from './i18n.mjs'
+import { warpSpaceField } from './node-fluid.mjs'
+import { playSpacePortal } from './space-portal.mjs'
 import './style.css'
 import './editor-refinement.css'
 import './prism.css'
@@ -66,7 +68,7 @@ const panelTitles = { context: uiText('检查'), discussion: uiText('研究讨�
 const compactWorkspace = '(max-width:900px)'
 
 function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, panelOpen, mode,
-  toggleNavigator, choosePanel, projectCount, onTransfer, onAddFolder, folderPending, runtimeAvailable }) {
+  toggleNavigator, choosePanel, projectCount, pendingCount = 0, onTransfer, runtimeAvailable }) {
   const header = useRef(null), menu = useRef(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuPresent = usePanelPresence(menuOpen, 180)
@@ -116,6 +118,8 @@ function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, 
     },
   })
   const expanded = key => panelOpen && mode === key
+  const menuModes = ['context', 'world', 'outline', 'history', 'manager', 'workers', 'runtime', 'appearance']
+  const menuHasActive = panelOpen && menuModes.includes(mode)
   function paneControl(key, fromMenu = false) {
     return { 'data-pane-trigger': key, 'aria-expanded': expanded(key), 'aria-controls': 'workspace-context',
       onClick: () => {
@@ -127,14 +131,18 @@ function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, 
   function menuEntry(key) {
     return <button key={key} type="button" {...paneControl(key, true)}>{panelTitles[key]}</button>
   }
+  const collaborationLabel = [
+    uiText('协作'),
+    pendingCount > 0 && uiText`${pendingCount} 项待审`,
+    projectCount > 0 && uiText`${projectCount} 位在线`,
+  ].filter(Boolean).join(' · ')
   return <header className="workspace-hud" ref={header} aria-label={uiText("工作空间")}>
     <div className="hud-location">
       <h1><button type="button" className="hud-project" {...paneControl('projects')}
         aria-label={world.title + uiText(' · 项目切换与管理')} title={world.title + uiText(' · 项目切换与管理')}>
         <span>{world.title}</span><Glyph name="chevron-down" size={13}/>
       </button></h1>
-      {onAddFolder && <SymbolAction name="folder-add" className="hud-add-folder" size={16} label={uiText("添加文件夹到当前项目")}
-        title={uiText("添加文件夹到当前项目")} disabled={folderPending} onClick={() => onAddFolder(null)}/>}
+      {!current && <ProjectOutlineSummary outline={world.outline} expanded={expanded('outline')} onOpen={() => choosePanel('outline')}/>}
       {current && <nav className="hud-path" aria-label={uiText("画布层级")}>
         <SymbolAction name="back" size={15} label={uiText("返回上一级")} onClick={() => openSpace(current.parentId)} {...dropSpace(current.parentId)}/>
         {trail.length > 1 && <button type="button" className="hud-root" title={uiText("返回根画布")} onClick={() => openSpace(null)} {...dropSpace(null)}>{uiText("根画布")}</button>}
@@ -147,22 +155,20 @@ function WorkspaceHeader({ world, trail, status, openSpace, navToggle, navOpen, 
         <span className="hud-save-label">{status === 'saved' ? uiText('已保存') : statuses[status]}</span>
       </span>
     </div>
-    <ProjectOutlineSummary outline={world.outline} expanded={expanded('outline')} onOpen={() => choosePanel('outline')}/>
     <nav className="header-actions" aria-label={uiText("工作区操作")}>
       <SymbolAction name="search" label={uiText("搜索与定位")} title={uiText("搜索与定位 · Ctrl+K")} ref={navToggle}
         expanded={navOpen} aria-haspopup="dialog" aria-controls="space-navigator" onClick={toggleNavigator}/>
-      <SymbolAction name="world" label={uiText("项目世界")} className="hud-world" {...paneControl('world')}/>
-      <SymbolAction name="inspector" label={uiText("检查")} {...paneControl('context')}/>
       <SymbolAction name="discussion" label={uiText("研究讨论")} {...paneControl('discussion')}/>
-      <SymbolAction name="people" label={projectCount ? uiText`协作 · ${projectCount} 位在线` : uiText('协作')} {...paneControl('collaboration')}>
-        {projectCount > 0 && <span className="hud-peer-count" aria-hidden="true">{projectCount}</span>}
+      <SymbolAction name="people" label={collaborationLabel} {...paneControl('collaboration')}>
+        {pendingCount > 0 ? <span className="hud-pending-badge" aria-hidden="true">{pendingCount}</span>
+          : projectCount > 0 && <span className="hud-peer-count" aria-hidden="true">{projectCount}</span>}
       </SymbolAction>
       <div className="workspace-menu-anchor" ref={menu} onKeyDown={menuKeys}>
         <SymbolAction name="more" label={uiText("更多工作区入口")} id="workspace-menu-toggle" expanded={menuOpen}
+          data-has-active={menuHasActive || undefined}
           aria-controls={menuOpen ? 'workspace-menu' : undefined} onClick={() => setMenuOpen(!menuOpen)}/>
         {menuPresent && <div className="workspace-menu" id="workspace-menu" data-open={menuOpen} inert={!menuOpen} aria-label={uiText("工作台入口")}>
-          <div className="workspace-menu-compact">{menuEntry('world')}</div>
-          {menuEntry('history')}{menuEntry('manager')}{menuEntry('workers')}{runtimeAvailable && menuEntry('runtime')}{menuEntry('appearance')}
+          {menuEntry('context')}{menuEntry('world')}{menuEntry('outline')}{menuEntry('history')}{menuEntry('manager')}{menuEntry('workers')}{runtimeAvailable && menuEntry('runtime')}{menuEntry('appearance')}
         </div>}
       </div>
     </nav>
@@ -246,6 +252,8 @@ function App() {
   const [objectDrag, setObjectDrag] = useState(null)
   const [notice, setNotice] = useState('')
   const [candidateNavigation,setCandidateNavigation] = useState(null)
+  const [portal, setPortal] = useState(null)
+  const portalSeq = useRef(0)
   const navToggle = useRef(null)
   useTransientDismiss(navOpen,target=>navToggle.current?.contains(target)||document.getElementById('space-navigator')?.contains(target)||
     target.closest?.('[data-object-drag-source]'),
@@ -420,7 +428,64 @@ function App() {
       showPanel('context', evidenceId ? { questionId: id, evidenceId } : undefined)
     }
   }
-  const openSpace = (id, focusId) => { stopFollow(); return session.open(id, focusId) }
+  const openSpace = async (id, focusId) => {
+    stopFollow()
+    if (id === scope) return session.open(id, focusId)
+    if (session.hasUnsaved()) {
+      if (!await session.save() || session.hasUnsaved()) return
+    }
+    let originX = 0.5, originY = 0.5, rect = null
+    const viewportEl = document.querySelector('.viewport')
+    const workspaceEl = viewportEl?.closest('.workspace') ?? viewportEl
+    const vw = Math.max(1, viewportEl?.clientWidth || 1)
+    const vh = Math.max(1, viewportEl?.clientHeight || 1)
+    if (id && store) {
+      const node = store.getNode(id)
+      if (node && viewportEl) {
+        const cam = store.getCamera()
+        const sw = node.w * cam.z, sh = node.h * cam.z
+        const cx = (node.x - cam.x) * cam.z + sw / 2
+        const cy = (node.y - cam.y) * cam.z + sh / 2
+        originX = Math.min(0.94, Math.max(0.06, cx / vw))
+        originY = Math.min(0.94, Math.max(0.06, cy / vh))
+        const halfW = Math.max(24, sw / 2), halfH = Math.max(18, sh / 2)
+        const radius = Math.min(halfW, halfH, Math.max(4, 11 * cam.z))
+        rect = { cx, cy, halfW, halfH, radius }
+      }
+    }
+    const seq = ++portalSeq.current
+    const departDir = id && store?.getNode(id) ? 'enter'
+      : (scope !== null && (id === null || trail.some(n => n.id === id)) ? 'exit' : null)
+    const boardEl = viewportEl?.closest('.board')
+    const motionOk = departDir && boardEl && store &&
+      document.documentElement.dataset.motion !== 'reduced' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    let portalHandled = false
+    if (motionOk) {
+      viewportEl.style.setProperty('--portal-x', (originX * 100).toFixed(2) + '%')
+      viewportEl.style.setProperty('--portal-y', (originY * 100).toFixed(2) + '%')
+      boardEl.dataset.spaceDepart = departDir
+      warpSpaceField(store, {
+        cx: rect?.cx ?? vw * originX,
+        cy: rect?.cy ?? vh * originY,
+        direction: 'depart-' + departDir,
+        duration: departDir === 'enter' ? 145 : 135,
+      })
+      if (departDir === 'enter' && rect && workspaceEl) {
+        playSpacePortal(workspaceEl, { direction: 'enter', originX, originY, rect, duration: 460 })
+        portalHandled = true
+      }
+      await new Promise(resolve => setTimeout(resolve, departDir === 'enter' ? 130 : 120))
+      if (portalSeq.current !== seq) {
+        delete boardEl.dataset.spaceDepart
+        return
+      }
+    }
+    setPortal({ seq, targetScope: id, fromScope: scope, originX, originY, rect, portalHandled })
+    const res = await session.open(id, focusId)
+    if (boardEl?.isConnected) delete boardEl.dataset.spaceDepart
+    return res
+  }
   async function navigateCandidate(id,targetScope) {
     const projectId=world.id
     await openSpace(targetScope)
@@ -633,7 +698,7 @@ function App() {
       onDragEnd={()=>setObjectDrag(null)}
       onClick={event=>{if(event.target.closest?.('[data-object-drag-source]'))setNavOpen(false)}}>
       <CanvasProvider store={store}>
-        <Board key={view.viewId} {...{ view, childCounts, reusableCounts, attach, direction, openSpace, appearance, editNodePort, traverseHistory }} onNotice={setNotice} onInspect={inspect}
+        <Board key={view.viewId} {...{ view, childCounts, reusableCounts, attach, direction, portal, openSpace, appearance, editNodePort, traverseHistory }} onNotice={setNotice} onInspect={inspect}
           onGroupToggle={toggleGroup} onInterrupt={follow ? stopFollow : undefined} onTransfer={moveObjects} onNewExperiment={startExperiment}
           participants={livePeers} {...{collaboration,session}}
           candidateNavigation={candidateNavigation} onNavigateCandidate={navigateCandidate}
@@ -641,8 +706,8 @@ function App() {
           onOpenProposal={(id, reviewId) => showPanel('collaboration', id, undefined, reviewId)}/>
         <SceneGlass inspection={panelOpen}/>
         <WorkspaceHeader {...{world,trail,status,openSpace,navToggle,
-          navOpen,panelOpen,mode,choosePanel}} projectCount={livePeers.length} onTransfer={moveObjects}
-          onAddFolder={canBindFolders ? addProjectFolder : undefined} folderPending={Boolean(folders.pending)} runtimeAvailable={runtimeAvailable} toggleNavigator={()=>{
+          navOpen,panelOpen,mode,choosePanel}} projectCount={livePeers.length} pendingCount={collaboration.proposals.length} onTransfer={moveObjects}
+          runtimeAvailable={runtimeAvailable} toggleNavigator={()=>{
             setNavOpen(!navOpen)
             if (matchMedia(compactWorkspace).matches) dismissPanel()
           }}/>

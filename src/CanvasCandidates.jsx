@@ -11,6 +11,7 @@ import { kinds, titleOf } from './ui-labels.mjs'
 import { proposalScopes } from './proposal-targets.mjs'
 import { projectUrl } from './session.mjs'
 import { useTransientDismiss } from './transient-ui.mjs'
+import { pulseWorkspaceField } from './node-fluid.mjs'
 import './canvas-candidates.css'
 
 const keyOf = ({ id, reviewId }) => id + ':' + reviewId
@@ -152,7 +153,7 @@ function rowsForScope(view, detail, graph, proposal, drafts) {
   return [...subjects.values()]
 }
 
-function CandidateCard({ row, renderSkin, active, stale, editable, editing, suspended, onSelect, onEdit, onText, onMove, onFinishEdit }) {
+function CandidateCard({ row, renderSkin, active, stale, editable, editing, suspended, peeking, settling, onSelect, onEdit, onText, onMove, onFinishEdit }) {
   const start = useRef()
   const camera = useCamera()
   const input = useRef(null)
@@ -161,11 +162,12 @@ function CandidateCard({ row, renderSkin, active, stale, editable, editing, susp
   const kind = content.kind ?? 'note', colors = notePalette(kind, content.color)
   const node = { ...place, id: row.id, data: { kind, ports: content.ports } }
   const preview = active || row.operation === 'add'
-  const interactive = !suspended && preview
-  const status = uiText(row.operation==='remove'?'待移除':row.operation==='add'?'新增候选':'修改候选')
+  const interactive = !suspended && preview && !settling
+  const status = uiText(row.operation==='remove'?'待移除':row.operation==='add'?'全息新增':'全息修改')
   const stop = event => event.stopPropagation()
   return <div className="candidate-trace world-anchor" data-operation={row.operation} data-active={active}
     data-stale={stale || undefined} data-preview={preview} data-interactive={interactive || undefined} data-editing={editing || undefined}
+    data-peeking={peeking && row.operation === 'update' ? 'true' : undefined} data-settling={settling || undefined}
     data-board-control data-candidate-control tabIndex={interactive ? 0 : undefined}
     aria-label={titleOf({text})} title={editing ? undefined : uiText('双击编辑候选 · 拖动调整位置')}
     style={{ ...anchor(place), '--trace-w': place.w + 'px', '--trace-h': place.h + 'px', '--trace-angle': place.angle + 'rad' }}
@@ -217,10 +219,13 @@ function CandidateCard({ row, renderSkin, active, stale, editable, editing, susp
       style={{'--node-surface':colors.bg,'--node-ink':'var(--ink)','--node-muted':'var(--secondary)','--node-accent':colors.accent,
         '--title-lines':place.h>=150?2:1}}>
       {renderSkin(node, colors)}
+      <span className="holo-plane" aria-hidden="true"/>
+      <span className="holo-scan" aria-hidden="true"/>
+      <span className="holo-brackets" aria-hidden="true"/>
       <div className="note-surface-content">
         <header className="note-meta"><span className="note-type"><i className="kind-symbol"/>{kinds[kind] ?? kind}</span>
-          <button type="button" className="candidate-note-status" disabled={suspended} title={titleOf({text})}
-            onClick={event=>{stop(event);onSelect()}}>{status}{stale?' · '+uiText('待复核'):''}</button></header>
+          <button type="button" className="candidate-note-status" disabled={suspended || Boolean(settling)} title={titleOf({text})}
+            onClick={event=>{stop(event);onSelect()}}><i className="holo-beacon" aria-hidden="true"/>{status}{stale?' · '+uiText('待复核'):''}</button></header>
         {editing ? <textarea ref={input} data-candidate-text aria-label={uiText('候选内容')} maxLength={20000}
           value={text} onChange={event=>onText(event.target.value)} onBlur={onFinishEdit}/>
           : <><h2>{titleOf({text})}</h2><div className="note-description"><ResearchContent text={text.trim().split('\n').slice(1).join('\n')}
@@ -230,7 +235,7 @@ function CandidateCard({ row, renderSkin, active, stale, editable, editing, susp
   </div>
 }
 
-export function CanvasCandidates({ view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes, suspended, renderSkin,
+export function CanvasCandidates({ store, view, selected, collaboration, session, onNotice, onOpenProposal, liveNodes, suspended, renderSkin,
   openSpace, candidateNavigation, onNavigateCandidate, onFocusCandidate, onNavigationHandled }) {
   const { scope, world } = view
   const [open, setOpen] = useState(null)
@@ -240,6 +245,10 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [indexOpen, setIndexOpen] = useState(false)
+  const [peeking, setPeeking] = useState(false)
+  const [settling, setSettling] = useState(null)
+  const mounted = useRef(true)
+  useEffect(() => () => { mounted.current = false }, [])
   const panel = useRef(null), indexRef = useRef(null)
   const navigationSeen = useRef(null)
   const camera = useCamera()
@@ -252,18 +261,6 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
   }), [world.nodes, world.relations, liveNodes])
   const locations = useMemo(() => new Map(proposals.map(p=>[p.id,proposalScopes(p,world)])),[proposals,world])
   const relevant = proposals.filter(p=>p.reviewId && locations.get(p.id).includes(scope))
-  const childPending = new Map()
-  for (const proposal of proposals) for (const target of locations.get(proposal.id)) {
-    if (target===scope || target===null) continue
-    let child=graph.nodes.get(target)
-    const seen=new Set()
-    while(child && child.parentId!==scope && !seen.has(child.id)) {
-      seen.add(child.id);child=graph.nodes.get(child.parentId)
-    }
-    if(child && child.id!==scope && graph.live.has(child.id) && child.parentId===scope) {
-      const ids=childPending.get(child.id)??new Set();ids.add(proposal.id);childPending.set(child.id,ids)
-    }
-  }
   const dirty=Object.keys(drafts).length!==0
   const navProposal=candidateNavigation?.projectId===world.id && candidateNavigation.scope===scope
     ? proposals.find(p=>p.id===candidateNavigation.id) : undefined
@@ -297,12 +294,12 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
     id:'__proposal',collection:'anchor',text:proposalTitle(open),at:{x:camera.x+24/camera.z,y:camera.y+100/camera.z}
   })
   const changeCount=new Set((exact?.changes??open?.changes??[]).map(({collection,id})=>(collection==='positions'?'nodes':collection)+':'+id)).size
-  const close=()=>{setOpen(null);setError('');setDrafts({});setEditingSubject(null)}
+  const close=()=>{setOpen(null);setError('');setDrafts({});setEditingSubject(null);setPeeking(false)}
   useTransientDismiss(Boolean(open),target=>panel.current?.contains(target)||target.closest?.('[data-candidate-control]'),
     ()=>{if(!busy&&!dirty)close()},{windowBlur:false})
   useTransientDismiss(indexOpen,target=>indexRef.current?.contains(target),()=>setIndexOpen(false),{windowBlur:false})
   function inspect(proposal,subjectId) {
-    setError('');setOpen({...proposal,subjectId});setDrafts({});setEditingSubject(null)
+    setError('');setOpen({...proposal,subjectId});setDrafts({});setEditingSubject(null);setPeeking(false)
   }
   function selectCandidate(proposal,subjectId) {
     if(busy||suspended)return false
@@ -351,8 +348,34 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
         setDrafts({});setEditingSubject(null)
       }
       if(action==='apply'||action==='dismiss') {
-        await workspaceRequest(base,{...token,action})
-        close();onNotice(action==='apply'?uiText('已采纳整组修改。'):uiText('已拒绝整组修改。'))
+        await workspaceRequest(base,{...token,action,clientId:session.clientId,scope})
+        const noticeText = action === 'apply' ? uiText('已采纳整组修改，可按 Ctrl+Z 撤销。') : uiText('已拒绝整组修改，可按 Ctrl+Z 撤销。')
+        const reduced = document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (!reduced) {
+          const mode = action === 'apply' ? 'materialize' : 'collapse'
+          setPeeking(false)
+          setSettling({ id: open.id, mode })
+          if (action === 'apply' && store) {
+            for (const row of activeRows ?? []) {
+              if (row.place) {
+                pulseWorkspaceField(store, { x: row.place.x + row.place.w / 2, y: row.place.y + row.place.h / 2 },
+                  { hw: row.place.w * .5, hh: row.place.h * .5, strength: 1.05, life: 1.15, hue: 'sw' })
+              }
+            }
+          }
+          const syncPromise = Promise.allSettled([session.sync(), session.refreshHistory?.(), collaboration.refresh()])
+          await new Promise(resolve => setTimeout(resolve, action === 'apply' ? 390 : 230))
+          await syncPromise
+          if (mounted.current) {
+            setSettling(null)
+            close()
+            onNotice(noticeText)
+          }
+        } else {
+          close();onNotice(noticeText)
+          await Promise.allSettled([session.sync(), session.refreshHistory?.(), collaboration.refresh()])
+        }
+        return
       }
       await Promise.allSettled([session.sync(),collaboration.refresh()])
     } catch(error) {
@@ -380,7 +403,9 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
   const scopeTitle=id=>id===null?uiText('根画布'):titleOf(graph.nodes.get(id))
   return <div className="candidate-layer" data-suspended={suspended?'true':undefined}>
     <div className="candidate-index" ref={indexRef} data-board-control data-candidate-control>
-      <button type="button" className="candidate-index-toggle" aria-expanded={indexOpen} onClick={()=>setIndexOpen(!indexOpen)}>{uiText`待审核 ${proposals.length}`}</button>
+      <button type="button" className="candidate-index-toggle" aria-expanded={indexOpen} onClick={()=>setIndexOpen(!indexOpen)}>
+        <i className="holo-beacon" aria-hidden="true"/>{uiText`待审全息 · ${proposals.length}`}
+      </button>
       {indexOpen&&<div className="candidate-index-list">
         {proposals.map(proposal=>{
           const spaces=locations.get(proposal.id),target=spaces.includes(scope)?scope:spaces[0]
@@ -391,13 +416,6 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
         })}
       </div>}
     </div>
-    {[...childPending].map(([id,ids])=>{
-      const b=nodeAABB(graph.live.get(id))
-      return <button key={id} type="button" className="candidate-space-mark world-anchor" data-board-control data-candidate-control
-        style={anchor({x:b.x+b.w,y:b.y+b.h})} onClick={()=>{
-          if(dirty||busy){onNotice(uiText('请先保存当前候选修改。'));return}openSpace(id)
-        }}>{uiText`子空间 · ${ids.size} 待审`}</button>
-    })}
     {[...groups].reverse().flatMap(({proposal,current,detail,rows,show})=>{
       if(!show)return []
       const staleRow=detail?(detail.projectionRevision??detail.basisRevision)!==world.revision:proposal.stale
@@ -406,8 +424,10 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
       const edges=rows.filter(row=>row.points)
       const hasProjection=cards.length||edges.length
       const primary=rows.find(row=>selected.includes(row.id))??rows[0]
-      return <div key={proposal.id} className="candidate-group" data-active={current}>
+      const groupSettling = settling?.id === proposal.id ? settling.mode : undefined
+      return <div key={proposal.id} className="candidate-group" data-active={current} data-settling={groupSettling}>
         {cards.map(row=><CandidateCard key={row.id} {...{row,renderSkin,suspended}} active={Boolean(current)} stale={staleRow}
+          peeking={Boolean(current && peeking)} settling={groupSettling}
           editable={Boolean(detail?.editable&&!staleRow&&!busy&&!suspended&&(!current||!changedReview))}
           editing={Boolean(current&&editable&&editingSubject===row.id)} onSelect={()=>selectCandidate(proposal,row.id)}
           onEdit={()=>setEditingSubject(row.id)} onFinishEdit={()=>setEditingSubject(null)}
@@ -421,10 +441,10 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
           title={proposalTitle(proposal)}>{row.text||uiText('候选连线')}</button>)}
         {!hasProjection&&primary?.anchorBox&&<button type="button" className="candidate-anchor-label world-anchor"
           data-board-control data-candidate-control style={anchor({x:primary.anchorBox.x+primary.anchorBox.w,y:primary.anchorBox.y})}
-          disabled={suspended||busy} title={proposalTitle(proposal)} onClick={()=>selectCandidate(proposal,primary.id)}>{uiText('待审修改')}</button>}
+          disabled={suspended||busy} title={proposalTitle(proposal)} onClick={()=>selectCandidate(proposal,primary.id)}>{uiText('待审全息')}</button>}
       </div>
     })}
-    {open&&focus&&<CandidateSurface role="region" className="candidate-inline" {...{panel,focus}} data-board-control data-candidate-control
+    {open&&focus&&!settling&&<CandidateSurface role="region" className="candidate-inline" {...{panel,focus}} data-board-control data-candidate-control
       aria-label={uiText('画布候选修改')} tabIndex={-1}
       onKeyDown={event=>{
         if(event.key==='Escape'&&!event.nativeEvent.isComposing&&!busy){
@@ -466,6 +486,12 @@ export function CanvasCandidates({ view, selected, collaboration, session, onNot
       {error&&<p className="candidate-error" role="alert">{error}</p>}
       <footer>
         {changedReview&&notice?button(uiText('查看新版'),'reload',()=>inspect(notice,focus.id),busy):<>
+          {activeRows?.some(r=>r.operation==='update') && <button type="button" className="holo-peek-button" data-candidate-action="peek"
+            aria-pressed={peeking}
+            onPointerDown={() => setPeeking(true)} onPointerUp={() => setPeeking(false)}
+            onPointerLeave={() => setPeeking(false)} onPointerCancel={() => setPeeking(false)}
+            onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') setPeeking(true) }}
+            onKeyUp={() => setPeeking(false)} onBlur={() => setPeeking(false)}>{uiText('按住看原稿')}</button>}
           {(stale||!exact?.editable)&&onOpenProposal&&button(uiText('查看提案详情'),'details',()=>{
             close();onOpenProposal(open.id,exact?.reviewId??open.reviewId)
           },busy||dirty)}

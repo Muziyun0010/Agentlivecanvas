@@ -319,6 +319,8 @@ export function createSession(noteView, { initialProjectId, request = globalThis
       if (scope === null || view.world.nodes.some(node => node.id === scope)) await show(view.world, scope, focusId)
     },
     save,
+    clientId,
+    refreshHistory: () => view.world && view.store && readCanvasHistory(view.world, view.scope, view.store),
     pendingPatch() { return boardPatch(view.world, view.scope, view.store) },
     hasUnsaved,
   }

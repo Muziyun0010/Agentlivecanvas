@@ -27,31 +27,41 @@
   font-variant-numeric: tabular-nums;
 }
 .collaboration-proposal {
-  margin-inline: 0;
-  width: 100%;
-  padding: 9px 11px;
-  margin-block-end: 6px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, .028);
-  border: 1px solid rgba(255, 255, 255, .06);
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  margin-inline: -8px;
+  width: calc(100% + 16px);
+  padding: 8px 8px 8px 10px;
+  margin-block-end: 2px;
+  border-radius: 4px;
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid rgba(255, 255, 255, .05);
+  transition: border-color 160ms ease, color 160ms ease, text-shadow 160ms ease;
 }
-.collaboration-proposal::before { display: none; }
+.collaboration-proposal::before { display: block; }
 .collaboration-proposal > svg {
   order: 2;
   margin-inline-start: auto;
-  opacity: .45;
+  opacity: .5;
   transition: opacity 160ms ease, transform 180ms var(--ease-out), color 160ms ease;
 }
 .collaboration-proposal:is(:hover, :focus-visible) {
-  background: rgba(255, 255, 255, .055);
-  border-color: rgba(255, 255, 255, .12);
+  background: transparent;
+  border-block-end-color: rgba(255, 255, 255, .10);
 }
 .collaboration-proposal:is(:hover, :focus-visible) > svg,
-.collaboration-proposal[aria-expanded="true"] > svg { opacity: .9; }
+.collaboration-proposal[aria-expanded="true"] > svg { opacity: 1; color: var(--scan-color); }
 .collaboration-proposal[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .03));
-  border-color: color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, .08));
+  background: transparent;
+  border-block-end-color: color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.collaboration-proposal[aria-expanded="true"]::before {
+  inset-block: 4px;
+  background: linear-gradient(180deg, var(--opt-rim-top) 0%, var(--opt-steel) 72%, var(--opt-amber) 100%);
+  box-shadow: 0 0 9px var(--opt-glow);
+}
+.collaboration-proposal[aria-expanded="true"] .inspect-item-text > strong {
+  color: var(--scan-color);
+  text-shadow: 0 0 9px var(--opt-glow);
 }
 .collaboration-proposal .inspect-item-text { gap: 3px; }
 .collaboration-proposal .inspect-item-text > strong { font-size: 12px; font-weight: 560; color: var(--ink); }

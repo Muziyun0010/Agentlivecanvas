@@ -28,7 +28,7 @@
 .markdown-editor-citation { max-inline-size: min(110px, 42%); }
 .markdown-editor :is(.markdown-editor-tools, .markdown-editor-actions) button:is(:hover, :focus-visible, [aria-pressed="true"]),
 .markdown-editor-actions button:last-child { color: var(--scan-color); text-shadow: 0 0 9px var(--opt-glow); }
-.markdown-editor :is(.markdown-editor-tools, .markdown-editor-actions) button:not(.choice-trigger):hover { background: var(--opt-hover-wash); }
+.markdown-editor :is(.markdown-editor-tools, .markdown-editor-actions) button:not(.choice-trigger):hover { background: transparent; }
 .viewport .canvas-editor.markdown-editor textarea { flex: none; min-block-size: 84px; }
 .viewport .canvas-editor.markdown-editor[data-preview] textarea { max-height: min(28dvh, 240px); }
 .markdown-editor-preview {

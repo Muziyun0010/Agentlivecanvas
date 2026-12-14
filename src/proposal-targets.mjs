@@ -68,3 +68,25 @@ export function proposalsForSelection(proposals, selection, world) {
     return connection ? [{ proposal, subject: `relations:${connection.id}` }] : []
   })
 }
+
+export function childPendingProposals(proposals, world, scope) {
+  const counts = new Map()
+  if (!proposals?.length || !world?.nodes?.length) return counts
+  const nodes = new Map(world.nodes.map(node => [node.id, node]))
+  for (const proposal of proposals) {
+    if (!proposal.reviewId) continue
+    for (const target of proposalScopes(proposal, world)) {
+      if (target === scope || target === null) continue
+      let child = nodes.get(target)
+      const seen = new Set()
+      while (child && child.parentId !== scope && !seen.has(child.id)) {
+        seen.add(child.id)
+        child = nodes.get(child.parentId)
+      }
+      if (child && child.id !== scope && child.parentId === scope) {
+        counts.set(child.id, (counts.get(child.id) ?? 0) + 1)
+      }
+    }
+  }
+  return counts
+}

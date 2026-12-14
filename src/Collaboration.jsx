@@ -704,6 +704,7 @@ export function CollaborationPanel({ collaboration, view, session, follow, setFo
     if (action === 'apply' && (!await session.save() || session.hasUnsaved())) throw Error(uiText('请先保存当前画布。'))
     await workspaceRequest(proposalUrl(projectId, proposal.id), {
       action, basisRevision: proposal.basedOnRevision, reviewId: proposal.reviewId,
+      clientId: session.clientId, scope: view.scope,
     })
     try {
       const processed = await proposalStatus(projectId, proposal.id, proposal.reviewId)
@@ -712,10 +713,10 @@ export function CollaborationPanel({ collaboration, view, session, follow, setFo
     } catch {
       if (current()) {
         setReview(previous => previous === proposal ? null : previous)
-        onNotice(action === 'apply' ? uiText('提案已采纳。') : uiText('提案已关闭。'))
+        onNotice(action === 'apply' ? uiText('提案已采纳，可按 Ctrl+Z 撤销。') : uiText('提案已关闭，可按 Ctrl+Z 撤销。'))
       }
     }
-    await Promise.allSettled([session.sync(), collaboration.refresh()])
+    await Promise.allSettled([session.sync(), session.refreshHistory?.(), collaboration.refresh()])
   }
 
   async function reloadProposal(id) {

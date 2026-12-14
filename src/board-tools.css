@@ -61,9 +61,15 @@
 .drawing-menu-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawing-menu-shortcut { text-align: end; }
 .canvas-context-menu.drawing-menu button[aria-checked="true"] {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: transparent;
   color: var(--scan-color);
-  font-weight: 560;
+  font-weight: 600;
+  text-shadow: 0 0 9px var(--opt-glow);
+}
+.canvas-context-menu.drawing-menu button[aria-checked="true"]::before {
+  inset-block: 4px;
+  background: linear-gradient(180deg, var(--opt-rim-top) 0%, var(--opt-steel) 72%, var(--opt-amber) 100%);
+  box-shadow: 0 0 8px var(--opt-glow);
 }
 .drawing-options {
   position: absolute;

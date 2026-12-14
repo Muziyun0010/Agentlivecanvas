@@ -129,7 +129,7 @@
   border-radius: 5px;
   transition: background-color 140ms ease;
 }
-.pane-changes > li:hover { background: rgba(255, 255, 255, .028); }
+.pane-changes > li:hover { background: transparent; }
 .pane-changes > li > input[type="checkbox"] { --checkbox-size: 10px; flex: none; margin: 11px 2px 0 3px; }
 .pane-changes details { flex: 1; }
 .pane-change-type { color: var(--muted); font-size: 11px; }

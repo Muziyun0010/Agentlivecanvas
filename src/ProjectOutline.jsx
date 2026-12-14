@@ -25,17 +25,16 @@ function readMarkdown(text, fallbackTitle) {
 }
 
 export function ProjectOutlineSummary({ outline, expanded, onOpen }) {
-  const description = useId()
   const purpose = projectPurpose(outline)
   const excerpt = purpose?.excerpt.replace(/^#{1,6}\s+/, '').replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1').replace(/[*_`]/g, '')
+  const summaryTitle = purpose ? (excerpt ? `${purpose.title} · ${excerpt}` : purpose.title) : uiText('填写项目主旨')
   return <button type="button" className="project-outline-summary" data-pane-trigger="outline" onClick={onOpen}
-    title={purpose ? uiText`项目主旨 · ${purpose.title}` : uiText('填写项目主旨')}
-    aria-label={purpose ? uiText`查看项目主旨 · ${purpose.title}` : uiText('填写项目主旨')} aria-describedby={excerpt ? description : undefined}
+    title={purpose ? uiText`项目主旨 · ${summaryTitle}` : uiText('填写项目主旨')}
+    aria-label={purpose ? uiText`查看项目主旨 · ${purpose.title}` : uiText('填写项目主旨')}
     aria-expanded={expanded} aria-controls="workspace-context">
-    <Glyph name="note" size={17}/>
+    <Glyph name="note" size={14}/>
     <span className="project-outline-summary-text">
-      <strong>{purpose?.title || uiText('填写项目主旨')}</strong>
-      {excerpt && <span id={description}>{excerpt}</span>}
+      <strong>{purpose?.title || uiText('项目主旨')}</strong>
     </span>
   </button>
 }

@@ -53,15 +53,22 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
   const page = db.prepare(`SELECT status, resolved_at, body FROM collaboration_proposal
     WHERE project_id = ? AND status <> 'pending' ORDER BY resolved_at DESC, rowid DESC LIMIT ? OFFSET ?`)
 
+  const reopenRow = db.prepare(`UPDATE collaboration_proposal SET status = 'pending', resolved_at = NULL, review_id = ?, body = ?
+    WHERE project_id = ? AND id = ? AND review_id = ? AND status = ?`)
   const version = db.prepare('SELECT body FROM collaboration_proposal_version WHERE project_id = ? AND id = ? AND review_id = ?')
-  const archive = db.prepare('INSERT INTO collaboration_proposal_version (project_id, id, review_id, body) VALUES (?, ?, ?, ?)')
+  const archive = db.prepare('INSERT OR REPLACE INTO collaboration_proposal_version (project_id, id, review_id, body) VALUES (?, ?, ?, ?)')
   function archiveCandidate(projectId, proposal) {
-    if (!proposal.reviewId || !canRenewProposal(proposal)) return
+    if (!proposal.reviewId) return
     // The original submission is retained by its own review; never recursively copy the review chain.
     const { submittedPatch, ...snapshot } = proposal
     archive.run(projectId, proposal.id, proposal.reviewId, JSON.stringify(snapshot))
   }
   const readPending = (projectId, id) => decode(pending.get(projectId, id))
+  function reopen(projectId, id, reviewId, expectedStatus, restored, limit) {
+    if (readPending(projectId, id)) throw new CollaborationError(409, '同名待审提案已存在，无法撤回。')
+    if (count.get(projectId).count >= limit) throw new CollaborationError(429, '待处理提案数量已达上限。')
+    return reopenRow.run(restored.reviewId, JSON.stringify(restored), projectId, id, reviewId, expectedStatus).changes === 1
+  }
   function settle(projectId, proposal, status, resolvedRevision, committedWorld, resolution) {
     const experimentEvidence = status === 'applied' && committedWorld && proposalExperimentEvidence(proposal, committedWorld)
     const body = { ...proposalIdentity(proposal), resolvedRevision, ...(resolution&&{resolution}), ...(experimentEvidence && { experimentEvidence }) }
@@ -72,7 +79,8 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
   }
 
   return {
-    readPending, settle,
+    readPending, settle, reopen,
+    version: (projectId, id, reviewId) => decode(version.get(projectId, id, reviewId)),
     project(projectId) {
       return {
         list: () => list.all(projectId).map(decode),
@@ -97,6 +105,8 @@ export function createProposalStore(db, { transact, readAt, readProject }) {
           })
         },
         dismiss: (proposal,resolution) => transact(() => settle(projectId, proposal, 'dismissed', readProject(projectId).revision,undefined,resolution)),
+        reopen: (id, reviewId, expectedStatus, restored, limit) => transact(() => reopen(projectId, id, reviewId, expectedStatus, restored, limit)),
+        reopenInTx: (id, reviewId, expectedStatus, restored, limit) => reopen(projectId, id, reviewId, expectedStatus, restored, limit),
         receipt: (id, reviewId) => receipt(reviewId === undefined ? latest.get(projectId, id) : exact.get(projectId, id, reviewId)),
         receipts(offset, limit) {
           const read = () => {
